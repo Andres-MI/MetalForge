@@ -22,6 +22,7 @@ import { GameClock } from './clock';
 import { expectedMidis } from './expected';
 import type { GameInput } from './input';
 import { Metronome, AudioClickSink, type ClickSink } from './metronome';
+import { ListenGate } from './listenGate';
 import type { MasteryStore } from './progressBlob';
 
 export interface SessionEvents {
@@ -66,6 +67,8 @@ export class GameSession {
   readonly input: GameInput;
   readonly clock: GameClock;
   readonly metronome: Metronome;
+  /** While the game itself makes sound (a phrase, the hear-the-note key) the events of those moments are not judged: see listenGate.ts. */
+  readonly gate = new ListenGate();
   private readonly judge: Judge;
   private readonly store?: MasteryStore;
   private readonly wall: () => number;
@@ -218,6 +221,7 @@ export class GameSession {
   private onInput(events: DetectorEvent[], upTo: number): void {
     if (this._finished || this.clock.state !== 'running') return;
     this.lastUpTo = Math.max(this.lastUpTo, upTo);
+    events = this.gate.filter(events);
     const mapped = events.map((e): DetectorEvent => {
       if (e.type === 'note' || e.type === 'strum') return { ...e, time: this.toGame(e.time), emittedAt: this.toGame(e.emittedAt) };
       return { ...e, time: this.toGame(e.time) };

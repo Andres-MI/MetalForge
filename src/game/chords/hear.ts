@@ -1,14 +1,17 @@
 /** "Hear the chord": strums the shape (or plays the bass notes one after another) with the plucked-string synth. */
 import { renderPlucks } from '../../synth/karplus';
+import { gateSound, type Listener } from '../listenGate';
 
 let own: AudioContext | null = null;
 const cache = new Map<string, AudioBuffer>();
 
 /**
  * Plays `midis` (lowest first). `gap` is the delay between notes: 0.012 s strums a chord, about 0.5 s plays bass notes
- * as a sequence. Uses the game's context when given, else one of its own.
+ * as a sequence. Uses the game's context when given, else one of its own. `listener` = the session, to gate its microphone meanwhile.
  */
-export function hearChord(midis: number[], gap: number, context?: AudioContext | null): void {
+export function hearChord(midis: number[], gap: number, context?: AudioContext | null, listener?: Listener): void {
+  // The session does not judge its own speakers (listenGate.ts) while the chord sounds.
+  if (listener) gateSound(listener, 0.02 + midis.length * gap + 1);
   try {
     const ctx = context ?? (own ??= new AudioContext());
     void ctx.resume();

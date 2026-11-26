@@ -508,7 +508,7 @@ export class TowerScene extends Phaser.Scene {
     kb?.on('keydown-H', () => {
       if (phase !== 'climb' || ended) return;
       const i = Math.min(total() - 1, timed ? timedCursor() : heroPlat);
-      hearNote(targetAt(i).midi, session.input.context);
+      hearNote(targetAt(i).midi, session.input.context, session);
     });
     kb?.on('keydown-M', () => {
       if (!timed) return;

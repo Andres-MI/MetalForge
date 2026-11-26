@@ -80,7 +80,7 @@ export class FirefliesScene extends Phaser.Scene {
     });
     kb?.on('keydown-H', () => {
       if (over || index >= total) return;
-      hearNote(targetPos(index).midi, session.input.context);
+      hearNote(targetPos(index).midi, session.input.context, session);
       showName = true;
     });
 
