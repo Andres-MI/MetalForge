@@ -7,6 +7,7 @@ import { generateFrets } from './frets';
 import { generateRhythm } from './rhythm';
 import { generateScales } from './scales';
 import { generateStrings } from './strings';
+import { generateStrumming } from './strumming';
 
 export { MAX_LEVEL, type GenerateOptions } from './common';
 export { generateChords, bassNotes, chordShape, CHORDS } from './chords';
@@ -14,6 +15,7 @@ export { generateFrets, fretsZone } from './frets';
 export { generateRhythm, rhythmBpm } from './rhythm';
 export { generateScales, scalesZone } from './scales';
 export { generateStrings, stringsZone } from './strings';
+export { generateStrumming } from './strumming';
 
 export const FIRST_BATCH: SkillId[] = ['rhythm', 'frets', 'strings', 'chords', 'scales'];
 
@@ -29,6 +31,8 @@ export function generate(skill: SkillId, opts: GenerateOptions): Exercise {
       return generateChords(opts);
     case 'scales':
       return generateScales(opts);
+    case 'strumming':
+      return generateStrumming(opts);
     default:
       throw new Error(`Habilidad sin generador todavía: ${skill}`);
   }
@@ -55,6 +59,10 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
     'Pentatónica menor, primera posición', 'Subir y bajar', 'Escala mayor', 'Terceras en la pentatónica', 'Terceras en la mayor',
     'Pentatónica, segunda posición', 'Pentatónica, otra posición', 'Mayor, posición del traste 7', 'Terceras en otra posición', 'Escala a tempo',
   ],
+  strumming: [
+    'Negras con un acorde', 'Dos acordes, uno por compás', 'Corcheas seguidas', 'Abajo, abajo-arriba', 'Silencios en el patrón',
+    'Cambio a mitad de compás', 'Más acordes abiertos', 'Síncopa', 'Semicorcheas', 'Progresión de cuatro acordes',
+  ],
 };
 
 /**
@@ -68,6 +76,10 @@ const BASS_LEVELS: Partial<Record<SkillId, string[]>> = {
     'Mi y La: raíz, quinta y octava', 'Re, Sol y Do: la forma cerrada', 'Cambio entre dos raíces', 'Patrón de cuatro notas',
     'Cambios con la raíz en la cuerda La', 'Cambios entre todas las raíces', 'Fa', 'Cambios con el patrón de cuatro notas',
     'Raíz en la cuerda Mi o La', 'Línea a tempo sobre una progresión',
+  ],
+  strumming: [
+    'Negras con el bombo', 'Dos raíces, una por compás', 'Corcheas con el bombo', 'Patrón con bombo en 1 y 3', 'Silencios en el patrón',
+    'Cambio de raíz a mitad de compás', 'Más raíces: Re, Sol y Do', 'Contratiempos', 'Semicorcheas', 'Línea de bajo sobre una progresión',
   ],
 };
 
