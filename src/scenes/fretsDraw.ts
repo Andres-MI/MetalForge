@@ -17,11 +17,12 @@ export interface BoardArt {
 }
 
 /** Draws strip, nut, fret wires, inlays at 3/5/7/9/12, one coloured line per string and the fret numbers (always visible). */
-export function drawBoard(scene: Phaser.Scene, l: BoardLayout, opts: { depth?: number; numColor?: PaletteKey } = {}): BoardArt {
+export function drawBoard(scene: Phaser.Scene, l: BoardLayout, opts: { depth?: number; numColor?: PaletteKey; /** Margin of the strip above the first and below the last string (default 17). */ pad?: number; /** Draw the "0 = al aire" note under the numbers (default true). */ openLabel?: boolean } = {}): BoardArt {
   const depth = opts.depth ?? 2;
   const g = scene.add.graphics().setDepth(depth);
-  const top = rowY(l, l.strings[0]) - 17;
-  const bottom = rowY(l, l.strings[l.strings.length - 1]) + 17;
+  const pad = opts.pad ?? 17;
+  const top = rowY(l, l.strings[0]) - pad;
+  const bottom = rowY(l, l.strings[l.strings.length - 1]) + pad;
   panel(g, l.left - 3, top, l.slots * l.step + 6, bottom - top, 'water', 'deep', 0.88);
   // Inlays: between the strings (double dot at 12); on a single string they sit under the line.
   const midY = Math.round((top + bottom) / 2);
@@ -55,7 +56,7 @@ export function drawBoard(scene: Phaser.Scene, l: BoardLayout, opts: { depth?: n
     nums.set(f, drawText(scene, slotX(l, f), ny, String(f), { color: opts.numColor ?? 'foam', align: 'center', depth: depth + 3 }));
   }
   const words: Phaser.GameObjects.BitmapText[] = [];
-  words.push(drawText(scene, l.left, ny + 10, '0 = al aire', { color: 'dim', depth: depth + 3 }));
+  if (opts.openLabel !== false) words.push(drawText(scene, l.left, ny + 10, '0 = al aire', { color: 'dim', depth: depth + 3 }));
   return {
     nums,
     top,

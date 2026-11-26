@@ -121,7 +121,9 @@ export class HubScene extends Phaser.Scene {
         const ms = l.state.modules.find((m) => m.module.id === mod?.id);
         const learn = mod?.steps.find((s): s is PlayStep => s.kind === 'learn');
         const practice = mod?.steps.find((s): s is PlayStep => s.kind === 'practice');
-        return { lit: !!ms?.unlocked, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game) };
+        // A cabinet whose game the course does not know yet (no module) is lit only with `?curso=abierto`.
+        const unlisted = !mod && hooks.courseOpen;
+        return { lit: !!ms?.unlocked || unlisted, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game) };
       });
       this.turboBest = Object.values(GAMES)
         .filter((g) => g.mode === 'practice')
