@@ -258,3 +258,7 @@ Object.assign(SPRITES, SCALES_SPRITES);
 // Forja and Hechicero (chords skill).
 import { CHORDS_SPRITES } from './sprites-chords';
 Object.assign(SPRITES, CHORDS_SPRITES);
+
+// Eco and Contraseña (ear skill).
+import { EAR_SPRITES } from './sprites-ear';
+Object.assign(SPRITES, EAR_SPRITES);
