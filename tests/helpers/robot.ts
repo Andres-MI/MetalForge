@@ -73,8 +73,12 @@ function correctPlucks(exercise: Exercise, target: Target, time: number, rand: (
   const k = target.kind;
   const shift = wrong ? 1 + Math.floor(rand() * 2) : 0; // 1 or 2 semitones off
   switch (k.type) {
-    case 'attack':
+    case 'attack': {
+      // Strumming on a guitar: every stroke is a strum of the chord being played (the segment's first stroke carries its shape).
+      const owner = exercise.skill === 'strumming' && inst.id === 'guitar' ? exercise.targets.find((x) => x.chord === target.chord && x.kind.type === 'chord') : undefined;
+      if (owner && owner.kind.type === 'chord') return (owner.kind.shape ?? []).map((p, i) => ({ time: time + i * 0.012, midi: midiAt(inst, p), string: p.string }));
       return [{ time, midi: inst.openStrings[1] + 3, string: 1 }];
+    }
     case 'note':
       return [{ time, midi: k.midi + shift, string: stringFor(exercise, k.midi, target) }];
     case 'pitchClass': {
@@ -144,7 +148,7 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
   let candidatesFor = -2;
   const syncCandidates = () => {
     if (!spectral || !hasChords) return;
-    const idx = judge.done ? -1 : judge.currentIndex;
+    const idx = judge.done ? -1 : judge.currentChordIndex;
     if (idx === candidatesFor) return;
     candidatesFor = idx;
     const k = exercise.targets[idx]?.kind;

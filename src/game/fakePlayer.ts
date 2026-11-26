@@ -102,7 +102,7 @@ export function makeFakeControl(session: GameSession, fake: FakeInput): FakeCont
         const shape = chordShape(opts.name);
         chord = { type: 'chord', name: opts.name, midis: shape.map((p) => midiAt(INSTRUMENTS.guitar, p)), shape };
       } else {
-        const k = session.exercise.targets[session.currentIndex]?.kind;
+        const k = session.exercise.targets[session.currentChordIndex]?.kind;
         if (k?.type === 'chord') chord = k;
       }
       if (!chord) throw new Error('strum: the session is not waiting for a chord');

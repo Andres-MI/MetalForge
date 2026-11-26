@@ -262,3 +262,6 @@ Object.assign(SPRITES, CHORDS_SPRITES);
 // Cartógrafo and Código (fretboard skill).
 import { FRETBOARD_SPRITES } from './sprites-fretboard';
 Object.assign(SPRITES, FRETBOARD_SPRITES);
+// Compás and Concierto (strumming skill).
+import { STRUMMING_SPRITES } from './sprites-strumming';
+Object.assign(SPRITES, STRUMMING_SPRITES);

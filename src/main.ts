@@ -20,6 +20,8 @@ import { ClimbScene } from './scenes/climb';
 import { TowerScene } from './scenes/tower';
 import { ForgeScene } from './scenes/forge';
 import { WizardScene } from './scenes/wizard';
+import { CompasScene } from './scenes/compas';
+import { ConciertoScene } from './scenes/concierto';
 import { CourseScene } from './scenes/course';
 import { FlowScene } from './scenes/flow';
 import { PlacementScene } from './scenes/placement';
@@ -29,4 +31,4 @@ import { CartografoScene } from './scenes/cartografo';
 import { CodigoScene } from './scenes/codigo';
 
 installHooks();
-createGame(document.getElementById('app')!, [BootScene, PickerScene, HubScene, SoonScene, TunerScene, ModeChoiceScene, LevelSelectScene, PulsoScene, SaltoScene, FirefliesScene, NinjaScene, ResultsScene, CalibrationScene, TelarScene, PorteroScene, ClimbScene, TowerScene, ForgeScene, WizardScene, CourseScene, FlowScene, PlacementScene, SettingsScene, TurboScene, CartografoScene, CodigoScene]);
+createGame(document.getElementById('app')!, [BootScene, PickerScene, HubScene, SoonScene, TunerScene, ModeChoiceScene, LevelSelectScene, PulsoScene, SaltoScene, FirefliesScene, NinjaScene, ResultsScene, CalibrationScene, TelarScene, PorteroScene, ClimbScene, TowerScene, ForgeScene, WizardScene, CompasScene, ConciertoScene, CourseScene, FlowScene, PlacementScene, SettingsScene, TurboScene, CartografoScene, CodigoScene]);

@@ -316,6 +316,53 @@ export interface CodigoHook {
   over: boolean;
 }
 
+/** Compás (learn, strumming) live state for automation. */
+export interface CompasHook {
+  /** Strokes of the exercise: index, beat, down/up guide arrow, kind ('chord' | 'attack' | 'note'), first stroke of its chord, chord name, result so far. */
+  strokes: { index: number; beat: number; dir: 'down' | 'up'; kind: string; first: boolean; chord: string; midi: number | null; result: string }[];
+  /** Chord of the current segment and the next one ('' when none). */
+  chord: string;
+  next: string;
+  /** Strokes judged so far, hits among them, and the verdict of the last chord stroke ('none' | 'ok' | 'wrong') with its message lines. */
+  judged: number;
+  hits: number;
+  chordVerdict: string;
+  msg1: string;
+  msg2: string;
+  /** Bass: a kick drum is part of the exercise (beats 1 and 3). */
+  kick: boolean;
+  bpm: number;
+  over: boolean;
+}
+
+/** Concierto (arcade, strumming) live state for automation. */
+export interface ConciertoHook {
+  round: number;
+  rounds: number;
+  attempt: number;
+  restarts: number;
+  bpm: number;
+  /** Crowd energy 0..100 and the venue it makes: 'garage' | 'bar' | 'hall' | 'stadium'; highest venue reached. */
+  energy: number;
+  stage: string;
+  peakStage: string;
+  score: number;
+  combo: number;
+  bestCombo: number;
+  multiplier: number;
+  /** Clean chord changes so far (lights) and how many strokes are lit right now. */
+  lights: number;
+  lit: boolean;
+  chord: string;
+  next: string;
+  /** Strokes of this song with the beat, guide arrow, kind and whether it is the first of its chord. */
+  strokes: { index: number; beat: number; dir: 'down' | 'up'; kind: string; first: boolean; chord: string; midi: number | null }[];
+  kick: boolean;
+  /** Text of the banner on screen ('' when none), e.g. 'Otra vez, más despacio'. */
+  banner: string;
+  over: boolean;
+}
+
 /** Course screen and hub, for automation. */
 export interface CourseHook {
   /** Per module: id, open?, boss passed?, why it is open, and each step's id with done/open. */
@@ -413,6 +460,9 @@ export interface MetalforgeHooks {
   /** Cartógrafo (learn) and Código (arcade) live state, or null outside them. */
   cartografo: CartografoHook | null;
   codigo: CodigoHook | null;
+  /** Compás (learn) and Concierto (arcade) live state, or null outside them. */
+  compas: CompasHook | null;
+  concierto: ConciertoHook | null;
   /** Course screen / hub, flow, placement and profile access (see the interfaces above). */
   course: CourseHook | null;
   flow: FlowHook | null;
@@ -450,6 +500,8 @@ export const hooks: MetalforgeHooks = {
   wizard: null,
   cartografo: null,
   codigo: null,
+  compas: null,
+  concierto: null,
   course: null,
   flow: null,
   placement: null,

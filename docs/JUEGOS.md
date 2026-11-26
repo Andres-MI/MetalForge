@@ -102,6 +102,15 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Código (arcade): varios enemigos caen a la vez, pero el Judge sin reloj espera el objetivo del MÁS BAJO; la nota de uno de arriba cuenta como equivocada y la escena avisa.
   El nivel 10 se juega sin reloj (`untimedWave`): la presión ya la pone la caída.
 - Un cartel del salón cuyo juego no está en `course/data.ts` se enciende solo con `?curso=abierto` (así lo usa `scripts/fretboard-fake.cjs`).
+## Rasgueo (ejemplo: Compás y Concierto)
+
+- Ejercicio MIXTO: en guitarra el primer golpe de cada acorde es un objetivo `chord` (comprobación espectral) y los demás son `attack` (solo el momento); en bajo todo son
+  `note`. El `Judge` acepta esa mezcla (las cuerdas de un rasgueo ya juzgado no son ataques nuevos ni «de más») y `session.currentChordIndex` / `judge.currentChordIndex` dice qué
+  acorde vigila el detector aunque haya golpes `attack` sin resolver antes. `FakeControl.strum()` usa ese índice.
+- `StrokeLane` (`scenes/strummingDraw.ts`) dibuja el patrón como carril con la línea de golpeo; las flechas abajo/arriba (`strokesOf`) son solo guía: el audio no las distingue y no se puntúan.
+- Concierto es un arcade de 3 canciones sobre la misma entrada (`release`/`spawn` como Salto); el estado puro (`ConciertoRun`) está en `src/game/concierto/` y se prueba en `tests/concierto.test.ts`.
+  Bajo: `renderKickTrack` + `playBuffer` sueltan un bombo sintetizado en `session.clock.beat0Time`.
+- Probar: `scripts/strumming-fake.cjs`.
 
 ## Notas esperadas
 

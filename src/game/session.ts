@@ -157,6 +157,11 @@ export class GameSession {
     return this.judge.currentIndex;
   }
 
+  /** Index of the chord target the player works on (timed: the first unresolved chord target, attack strokes in between do not count); -1 when none. */
+  get currentChordIndex(): number {
+    return this.judge.currentChordIndex;
+  }
+
   pause(): void {
     this.clock.pause();
     this.metronome.stop();
@@ -258,7 +263,7 @@ export class GameSession {
   /** The detector checks the chord the player is working on now: its tones plus the notes of look-alike chords. */
   private syncChordCandidates(): void {
     if (!this.spectralChords || this.released) return;
-    const i = this.judge.done ? -1 : this.judge.currentIndex;
+    const i = this.judge.done ? -1 : this.judge.currentChordIndex;
     if (i === this.candidatesFor) return;
     this.candidatesFor = i;
     const k = this.exercise.targets[i]?.kind;
