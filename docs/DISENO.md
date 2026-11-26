@@ -92,7 +92,7 @@ progreso.
 7 más acordes abiertos (Re, Sol, Do) · 8 síncopa · 9 semicorcheas en la «e» y la «a» · 10 progresión de cuatro acordes (I-IV-V-I y parecidas), dos vueltas. 8 compases en Compás, 4 por canción en Concierto.
 Detalles: el primer golpe de cada compás cae en el pulso 0; tras el primer golpe de un acorde el siguiente llega como pronto medio pulso después (la comprobación del acorde tarda ~0,23 s);
 solo acordes ya enseñados en el nivel equivalente de acordes. **Semicorcheas:** el detector no separa dos rasgueos a menos de ~0,2 s (medido con el robot: el segundo golpe de cada pareja de semicorcheas se perdía), así que
-el nivel 9 usa semicorcheas sueltas (en la «e» y la «a» del pulso, nunca dos seguidas): el hueco mínimo es medio pulso en todos los niveles desde el 3. El mejor del bajo (notas sueltas) sí aguantaría semicorcheas seguidas.
+el nivel 9 usa semicorcheas sueltas (en la «e» y la «a» del pulso, nunca dos seguidas): el hueco mínimo es medio pulso en todos los niveles desde el 3. En el bajo (notas sueltas) el robot sí detectaba semicorcheas seguidas en bajo de 4, pero se mantiene el mismo plan para no tener dos dificultades distintas.
 
 ## Aspecto
 
