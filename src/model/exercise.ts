@@ -33,6 +33,8 @@ export interface Target {
   beats?: number;
   /** Chord exercises: ordinal of the chord this target belongs to (a bass chord is 3-4 note targets, and a chord may repeat). */
   chord?: number;
+  /** Ear exercises: ordinal of the phrase this note belongs to (the player repeats one phrase at a time). */
+  phrase?: number;
 }
 
 export interface Exercise {

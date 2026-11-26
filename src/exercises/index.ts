@@ -2,6 +2,7 @@
 import type { Exercise, SkillId } from '../model/exercise';
 import type { InstrumentId } from '../model/instrument';
 import { generateChords } from './chords';
+import { generateEar } from './ear';
 import type { GenerateOptions } from './common';
 import { generateFrets } from './frets';
 import { generateRhythm } from './rhythm';
@@ -10,6 +11,7 @@ import { generateStrings } from './strings';
 
 export { MAX_LEVEL, type GenerateOptions } from './common';
 export { generateChords, bassNotes, chordShape, CHORDS } from './chords';
+export { generateEar, earZone, earHint, earNotes, earBpm, earRhythm, earPhrases, type EarOptions, type EarPhrase, type EarHint, type EarNote } from './ear';
 export { generateFrets, fretsZone } from './frets';
 export { generateRhythm, rhythmBpm } from './rhythm';
 export { generateScales, scalesZone } from './scales';
@@ -29,6 +31,8 @@ export function generate(skill: SkillId, opts: GenerateOptions): Exercise {
       return generateChords(opts);
     case 'scales':
       return generateScales(opts);
+    case 'ear':
+      return generateEar(opts);
     default:
       throw new Error(`Habilidad sin generador todavía: ${skill}`);
   }
@@ -55,6 +59,10 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
     'Pentatónica menor, primera posición', 'Subir y bajar', 'Escala mayor', 'Terceras en la pentatónica', 'Terceras en la mayor',
     'Pentatónica, segunda posición', 'Pentatónica, otra posición', 'Mayor, posición del traste 7', 'Terceras en otra posición', 'Escala a tempo',
   ],
+  ear: [
+    'Dos notas: la tónica y otra', 'Tres notas, de grado en grado', 'Cuatro notas, de grado en grado', 'Saltos de tercera', 'Saltos de quinta y de octava',
+    'Frases con ritmo', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas', 'Frases rápidas',
+  ],
 };
 
 /**
@@ -68,6 +76,10 @@ const BASS_LEVELS: Partial<Record<SkillId, string[]>> = {
     'Mi y La: raíz, quinta y octava', 'Re, Sol y Do: la forma cerrada', 'Cambio entre dos raíces', 'Patrón de cuatro notas',
     'Cambios con la raíz en la cuerda La', 'Cambios entre todas las raíces', 'Fa', 'Cambios con el patrón de cuatro notas',
     'Raíz en la cuerda Mi o La', 'Línea a tempo sobre una progresión',
+  ],
+  ear: [
+    'Dos notas graves: la tónica y otra', 'Tres notas, de grado en grado', 'Cuatro notas, de grado en grado', 'Saltos de tercera', 'Saltos de quinta y de octava',
+    'Frases con ritmo', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas (cinco notas)', 'Frases rápidas',
   ],
 };
 
