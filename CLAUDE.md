@@ -13,8 +13,9 @@ de construcción y sus prompts en `docs/FASES.md`.
 - `node scripts/play-tuner.cjs guitar|bass4|bass5 [url]` — abre el juego en Chromium con un WAV como micrófono,
   elige instrumento, va del salón al afinador con el teclado y muestra las notas oídas (con `npm run dev` en
   marcha; pasa la URL si usas otro puerto)
-- `node scripts/shots.cjs [url]` — capturas de selector, salón, «Próximamente» y afinador en `test-results/`
-  (1280x720 y 1920x1080)
+- `node scripts/shots.cjs [url]` — capturas de selector, salón (máquinas de la primera y la segunda tanda), elección Aprender/Practicar,
+  curso, Turbo y afinador en `test-results/` (1280x720 y 1920x1080); sale con código 1 si la consola da errores. Ya no hay «Próximamente»
+  alcanzable desde el salón: todas las máquinas con juegos tienen módulo (la escena `soon` queda para una máquina futura)
 - `node scripts/pulso-fake.cjs [url] [guitar|bass4|bass5]` — juega Pulso con la entrada falsa (`window.__metalforge.fake`):
   perfecta, 150 ms tarde y sin tocar; capturas en `test-results/`
 - `node scripts/salto-fake.cjs [url] [guitar|bass4|bass5] [nivel]` — juega Salto con la entrada falsa: partida perfecta,
@@ -60,10 +61,13 @@ de construcción y sus prompts en `docs/FASES.md`.
 - `node scripts/course-fake.cjs [url] [guitar|bass4|bass5] [escenario ...]` — recorre el curso con un perfil NUEVO y la entrada falsa:
   `fresh` (selector → sondeo → salón con solo los primeros módulos → Salto bien jugado → resultados con el desbloqueo → Trastes encendido),
   `course`, `review` (repaso diario completo), `boss` (jefe de Ritmo), `turbo` (hasta perder, récord guardado), `settings` (desbloqueo
-  manual y borrado) y `placement` (sondeo bien jugado); sale con código 1 si algo falla; capturas `test-results/curso-*`. Usa
-  `scripts/course-lib.cjs` (`autoplay` juega Pulso, Salto, Luciérnagas y Ninja con la entrada falsa)
+  manual y borrado), `placement` (sondeo bien jugado), `newmods` (Ninja nivel 3 abre Mástil y Cuerdas a la vez, las máquinas nuevas siguen
+  apagadas, la pantalla del curso llega hasta Oído) y `turbonew` (los cuatro arcades nuevos —Concierto, Cohete, Contraseña y Código— en Turbo:
+  la lista se desplaza hasta ellos y una ronda en silencio acaba la tanda); sale con código 1 si algo falla; capturas `test-results/curso-*`.
+  Usa `scripts/course-lib.cjs` (`autoplay` juega Pulso, Salto, Luciérnagas y Ninja con la entrada falsa; los jefes y repasos de los módulos
+  nuevos se juegan con los scripts de cada pareja)
 - Los demás scripts de navegador añaden `?curso=abierto` a la URL: abre todos los módulos y no ofrece el sondeo (si no, el salón nuevo
-  tiene las máquinas apagadas); también enciende las máquinas que ningún módulo del curso reclama (la de oído mientras no esté en `src/course/data.ts`)
+  tiene las máquinas apagadas)
 - `npm run build` — comprobación de tipos y compilación
 
 ## Arquitectura
@@ -99,10 +103,11 @@ de construcción y sus prompts en `docs/FASES.md`.
   `calibration`, `audio`, `forge`, `wizard`, `diana`, `cohete`, para automatizar).
   `calibration`, `audio`, `forge`, `wizard`, `eco`, `contrasena`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
-  de la lista de `hubData.ts`), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
+  de la lista de `hubData.ts`: once máquinas a 28 px de paso, cada una con su acento —los cuatro nuevos son `coral`, `gold`, `mint` y `sky`, añadidos a
+  la paleta y a `ACCENTS` de `textures.ts`; Turbo repite el ámbar de Forja—; con más de ~13 habría que desplazar con cámara o poner dos filas), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
-  Curso: `course` (tecla U: módulos y pasos), `flow` (tarjeta, puente entre rondas y resultado combinado de un jefe, un repaso o Turbo),
-  `placement` (sondeo de nivel: pantalla neutra sobre `GameSession`), `turbo` (elegir arcade y récords) y `settings` (tecla S: desbloqueo
+  Curso: `course` (tecla U: módulos y pasos; seis filas visibles y desplazamiento con rótulo «↑ 5-10/10»), `flow` (tarjeta, puente entre rondas y resultado combinado de un jefe, un repaso o Turbo),
+  `placement` (sondeo de nivel: pantalla neutra sobre `GameSession`), `turbo` (elegir arcade y récords; con nueve arcades enseña seis a la vez y desplaza: `engine/listWindow.ts`, puro y probado, `scrollTop` y `windowLabel`) y `settings` (tecla S: desbloqueo
   manual, repetir sondeo, borrar progreso con confirmación); `courseNav.ts` arranca pasos/repasos/jefes/Turbo y pasa cada resultado al
   flujo en marcha (`registry.get('flow')`). Juegos, por pareja aprender/arcade: `pulso`/`salto` (ritmo),
   `fireflies`/`ninja` (trastes; `fretsDraw.ts` dibuja el mástil de ambos), `telar`/`portero` (cuerdas; `stringsView.ts`
@@ -144,6 +149,15 @@ de construcción y sus prompts en `docs/FASES.md`.
   y busca el nivel y la semilla cuyo ejercicio contiene más de ellos), `placement.ts` (qué prueba toca y qué desbloquea el resultado),
   `flow.ts` (jefe, repaso y Turbo como una cadena de juegos existentes: estado puro), `describe.ts` (texto neutro de un objetivo) y
   `service.ts` (lee y escribe el blob a través del `ProfileStore`).
+  Orden del curso (nueve módulos con habilidad; razones en `docs/DISENO.md`): guitarra Ritmo, Trastes, Mástil, Cuerdas, Acordes, Rasgueo, Escalas, Técnicas, Oído;
+  bajo Ritmo, Trastes, Mástil, Cuerdas, Escalas, Acordes, Rasgueo, Técnicas, Oído. `requires` es UN módulo (cuya práctica hay que superar), no la fila de arriba:
+  Mástil y Cuerdas cuelgan de Trastes, Rasgueo de Acordes, Técnicas y Oído de Escalas. Los módulos nuevos usan práctica nivel 3 y jefes `[4,5,5]`
+  (Rasgueo `[4,4,5]`), así que Aprender cubre 1..5; el módulo de fretboard se llama «Mástil» (caben 11 caracteres en la pantalla del curso).
+  El sondeo NO tiene sondas para Mástil, Rasgueo, Técnicas ni Oído (`UNPROBED_SKILLS` en `data.ts`: necesitan verificación de acorde o de curva, o que
+  el juego toque la frase): como el sondeo solo escribe las habilidades que prueba, nunca las abre. En `review.ts` todo juego con escena necesita su
+  entrada en `ROUND_SECONDS` (la prueba lo exige); `describe.ts` da nombre español a las notas del mástil, texto a las técnicas y «Frase 2 · nota 3 de 4» al oído.
+  Una pareja nueva de juegos = módulo nuevo en `data.ts` (ambos cursos), acento propio, entrada en `ROUND_SECONDS` y, si su arcade encaja, ya sale en Turbo
+  (Turbo lista todo juego `practice` con escena y los lanza como cualquier fase; ver `scripts/course-fake.cjs turbonew`).
 - `src/scoring/technique.ts` — `TechniqueAttempt`: un intento = la púa de la primera nota (`note`) y la técnica (`legato`, `slide`, `track`). Un ligado hecho con púas se
   acepta pero no es limpio (cuenta como intento fallido en la limpieza: no da tres estrellas); un bend a menos de 25 cents de la meta vale, a más de 15 no es limpio;
   un salto donde se pedía un slide es 'step', una nota equivocada 'pitch'/'target'. `ScoredTarget.technique` lo cuenta. Con reloj: la púa se juzga contra el pulso y la técnica
@@ -178,7 +192,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `mapLayout`: el mástil a 24 px por traste con filas de 13 px para seis cuerdas) y `codigo/` (Código: `state.ts` `CodigoRun` — enemigos que caen por carriles,
   siempre manda el MÁS BAJO porque el Judge sin reloj espera los objetivos en orden de aparición, así que la nota de uno de arriba es una nota equivocada
   con aviso; `pace.ts` tiempo de caída adaptativo con la misma regla que Ninja; el nivel 10 «a tempo» se juega sin reloj en el arcade, `untimedWave`).
-  Sprites en `src/art/sprites-fretboard.ts`; escenas `cartografo` y `codigo`; el cartel del salón no tiene módulo en `course/data.ts` todavía y solo se enciende con `?curso=abierto`.
+  Sprites en `src/art/sprites-fretboard.ts`; escenas `cartografo` y `codigo`.
   `strumming/` (Compás y Concierto): `pattern.ts` (lee el ejercicio: `strokesOf` con la flecha de cada golpe y el primero de su acorde, `segmentsOf`, `kickBeats`) y
   `kick.ts` (bombo sintetizado del bajo, beats 1 y 3, por altavoces: con auriculares); `concierto/` guarda las reglas puras del arcade de rasgueo: `state.ts`
   (`ConciertoRun`: energía del público 0..100, etapas garaje → bar → sala → estadio, luces por cambio limpio, golpes sobre un acorde fallado = `muffled`, reinicio

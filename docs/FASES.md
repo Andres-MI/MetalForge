@@ -209,7 +209,7 @@ Une los juegos en el plan de estudio de docs/DISENO.md.
 Cierra con pedagogo revisando el orden completo y playtester recorriendo el curso con un perfil nuevo.
 ```
 
-## Fase 9 — Segunda tanda
+## Fase 9 — Segunda tanda (hecha: 9a Compás/Concierto, 9b Diana/Cohete, 9c Eco/Contraseña, 9d Cartógrafo/Código, 9e integración en el curso, el salón y Turbo)
 
 Una sesión por pareja, con la misma plantilla que las fases 3 a 7:
 
