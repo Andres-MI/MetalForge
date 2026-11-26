@@ -49,6 +49,46 @@ export interface FirefliesHook {
   over: boolean;
 }
 
+/** What Diana shows right now. */
+export interface DianaHook {
+  index: number;
+  total: number;
+  technique: string;
+  /** MIDI notes of the target's path and the cents above the first note of each goal level, in order. */
+  path: number[];
+  goals: number[];
+  /** Latest pitch reading in cents above the first note (null when nothing rings). */
+  cents: number | null;
+  /** Goal levels the curve has been on, in order, since the last pluck. */
+  reached: number;
+  /** Text of the hint on screen ('' when none). */
+  hint: string;
+  caught: number;
+  skipped: number;
+  over: boolean;
+}
+
+/** What Cohete shows right now. */
+export interface CoheteHook {
+  wave: number;
+  waves: number;
+  attempt: number;
+  restarts: number;
+  hearts: number;
+  score: number;
+  combo: number;
+  bestCombo: number;
+  multiplier: number;
+  limit: number;
+  remaining: number | null;
+  /** The live gate: technique name, path, goal cents and how many goals the rocket has flown through. */
+  gate: { index: number; technique: string; path: number[]; goals: number[]; reached: number } | null;
+  /** Latest pitch reading of the rocket in cents above the gate's first note. */
+  cents: number | null;
+  banner: string;
+  over: boolean;
+}
+
 /** What Ninja shows right now. */
 export interface NinjaHook {
   wave: number;
@@ -356,6 +396,9 @@ export interface MetalforgeHooks {
   /** Forja (learn) and Hechicero (arcade) live state, or null outside them. */
   forge: ForgeHook | null;
   wizard: WizardHook | null;
+  /** Diana (learn) and Cohete (arcade) live state, or null outside them. */
+  diana: DianaHook | null;
+  cohete: CoheteHook | null;
   /** Course screen / hub, flow, placement and profile access (see the interfaces above). */
   course: CourseHook | null;
   flow: FlowHook | null;
@@ -391,6 +434,8 @@ export const hooks: MetalforgeHooks = {
   tower: null,
   forge: null,
   wizard: null,
+  diana: null,
+  cohete: null,
   course: null,
   flow: null,
   placement: null,

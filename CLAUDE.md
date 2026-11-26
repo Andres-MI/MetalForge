@@ -36,6 +36,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   equivocados/flojos, en silencio → reinicio más lento → resultados, nivel 10 a tempo) con la entrada falsa; en bajo toca las notas en orden;
   sale con código 1 si algo falla; capturas `test-results/chords-*`. `npx tsx scripts/make-chords-wav.ts <wav> correct|wrong [nivel]` +
   `node scripts/chords-audio.cjs <wav> [url] [nivel]` — Forja con rasgueos sintetizados (o con el vecino equivocado) como micrófono
+- `node scripts/techniques-fake.cjs [url] [guitar|bass4|bass5] [diana|cohete|all]` — juega Diana (slides: nota equivocada, salto en vez de deslizar, slide
+  bueno, saltar; ligados con púa; bends a medias y 20 cents bajos; bend y suelta) y Cohete (partida perfecta por sus tres tramos con una puerta
+  sucia y un choque, en silencio → reinicio más lento → resultados, nivel 10 a tempo) con la entrada falsa (`fake.technique({ mistake })`); sale con
+  código 1 si algo falla; capturas `test-results/techniques-*`
 - `node scripts/keys-rapid.cjs [url]` — ráfagas de teclas sin pausa en el salón y el selector de nivel: cada pulsación
   debe contar exactamente una vez
 - `npx tsx scripts/make-calibration-wav.ts <wav> [lagMs]` y `node scripts/calibrate.cjs <wav> [url] [etiqueta]` — WAV de
@@ -58,7 +62,13 @@ de construcción y sus prompts en `docs/FASES.md`.
   sin transcribirlos: con `setChordCandidates(required, contradicting)` el `Detector` emite, ~230 ms después de cada ataque, un
   evento `strum` con una fuerza 0..1 por nota candidata (espectro del rasgueo menos el de antes, solo armónicos no
   coincidentes con otras notas del acorde; cabecera de `chord.ts` = método, ventana y latencia, constantes en `STRUM_PARAMS`).
-- `src/synth/` — síntesis de cuerda pulsada: audio de prueba y ejemplos sonoros dentro del juego.
+  Con `setTracking(true)` (solo los juegos de técnicas lo piden, vía `GameSession`) el detector emite además `track` (tono rápido cada ~10 ms, ventana
+  adaptada al tono, mide en cents bends y slides) y `legato`/`slide` (`technique.ts`: `TechniqueTracker` segmenta el tono en mesetas y transiciones;
+  un cambio de tono sin ataque nuevo es ligado, un cambio con tono intermedio es slide; `BendFollower` sigue un bend en cents, con retención y suelta).
+  El ataque normal no cambia (`trackOnsetRatio` = el mismo 1,7). No distingue un bend de un slide del mismo tamaño ni un slide muy rápido (< 60 ms)
+  de un ligado: oye el tono, no la técnica. Banco con umbrales: `scripts/bench-techniques.ts` (en `npm run test:dsp` y `tests/techniques-detection.test.ts`).
+- `src/synth/` — síntesis de cuerda pulsada: audio de prueba y ejemplos sonoros dentro del juego. `renderTechniques` cambia la longitud de la línea de
+  retardo mientras suena (`slideCurve`, `stepCurve` = ligado, `bendCurve`; `kicks` = el dedo que suelta un pull-off pulsa un poco).
 - `src/audio/` — único sitio que toca la captura de Web Audio: `input.ts` (`startInput`), worklet `public/capture-worklet.js`
   y Web Worker `detector.worker.ts` que ejecuta el `Detector` (`blocks.ts`, puro). Los eventos llevan `time` en
   segundos del AudioContext (ver cabecera de `input.ts`). `setExpected(midis)` lleva al detector las notas que espera
@@ -72,7 +82,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `keyboardFix.ts` (Phaser 3.90 repartía varias veces las teclas pulsadas en un mismo fotograma; se instala en `createGame`) y
   `hooks.ts` (`window.__metalforge`: `heard`, `scene`, `instrument`, `selected`, `backgroundEffects`, `useFakeInput`, `fake`,
   `judged`, `results` (con `arcade` en los arcades), `salto`, `fireflies`, `ninja`, `telar`, `portero`, `climb`, `tower`,
-  `calibration`, `audio`, `forge`, `wizard`, para automatizar).
+  `calibration`, `audio`, `forge`, `wizard`, `diana`, `cohete`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
   de la lista de `hubData.ts`), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
@@ -81,11 +91,15 @@ de construcción y sus prompts en `docs/FASES.md`.
   manual, repetir sondeo, borrar progreso con confirmación); `courseNav.ts` arranca pasos/repasos/jefes/Turbo y pasa cada resultado al
   flujo en marcha (`registry.get('flow')`). Juegos, por pareja aprender/arcade: `pulso`/`salto` (ritmo),
   `fireflies`/`ninja` (trastes; `fretsDraw.ts` dibuja el mástil de ambos), `telar`/`portero` (cuerdas; `stringsView.ts`
-  son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo). Una escena nueva se registra en `main.ts`.
+  son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo) y `diana`/`cohete` (técnicas: la curva de tu tono contra la línea a alcanzar / la nave de la cueva). Una escena nueva se registra en `main.ts`.
 - `src/profile/` — perfil en IndexedDB tras la interfaz `KeyValueStorage` (`store.ts`; `idb.ts` real, `memory.ts`
   falsa para pruebas): instrumento, ajustes y un blob de progreso opaco por instrumento.
 - `src/ui/` — `palette.ts` es la única fuente de colores (claves + `paletteInt`); `style.css` centra el lienzo.
 - `scripts/` — banco de detección y pruebas en navegador.
+- `src/exercises/techniques.ts` (dentro de `src/exercises/`) — técnicas: objetivos `technique` (`path` = notas, la primera se púa y el resto se alcanza sin pulsar; `slide`,
+  `hammer`, `pull`, `legato` en serie, `bend` con `semitones` y `release`). Niveles: slide de 2 trastes, slide largo, hammer-on, pull-off, ligados en serie, bend de
+  medio tono, bend de un tono, bend y suelta, mezcla, mezcla a tempo (el único con reloj: pulso cada 3 beats y `beats` = 2 para la técnica). El bajo no hace bends de
+  un tono: el nivel 7 pide slides de 4-5 trastes y el 8 es bend de medio tono y suelta. `techniqueName` da el nombre en español.
 - `src/exercises/` — generadores puros y deterministas por semilla (`generate(skill, {instrument, level 1..10, seed,
   length})`): ritmo, trastes, cuerdas, acordes y escalas. Cada nivel añade UNA dificultad; `itemId` estables. El bajo tiene plan propio de acordes
   (`BASS_SPECS`, raíz-quinta-octava en forma cerrada) y `levelLabel(skill, level, instrument)` sus etiquetas. Los objetivos de
@@ -104,6 +118,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   y busca el nivel y la semilla cuyo ejercicio contiene más de ellos), `placement.ts` (qué prueba toca y qué desbloquea el resultado),
   `flow.ts` (jefe, repaso y Turbo como una cadena de juegos existentes: estado puro), `describe.ts` (texto neutro de un objetivo) y
   `service.ts` (lee y escribe el blob a través del `ProfileStore`).
+- `src/scoring/technique.ts` — `TechniqueAttempt`: un intento = la púa de la primera nota (`note`) y la técnica (`legato`, `slide`, `track`). Un ligado hecho con púas se
+  acepta pero no es limpio (cuenta como intento fallido en la limpieza: no da tres estrellas); un bend a menos de 25 cents de la meta vale, a más de 15 no es limpio;
+  un salto donde se pedía un slide es 'step', una nota equivocada 'pitch'/'target'. `ScoredTarget.technique` lo cuenta. Con reloj: la púa se juzga contra el pulso y la técnica
+  debe estar hecha antes de `beats` después, o es 'wrong' (había púa) / 'miss'.
 - `src/progress/` — dominio por `itemId` con repetición espaciada (`updateMastery`: una actualización por itemId y ronda; `pickForReview`,
   `toJSON`/`fromJSON`). El tiempo se inyecta; el guardado es de `src/profile/`.
 - `src/game/` — motor de juego común (guía en `docs/JUEGOS.md`): `GameClock` (tiempo del AudioContext), `Metronome`,
@@ -130,8 +148,12 @@ de construcción y sus prompts en `docs/FASES.md`.
   `forge/minute.ts` (`MinuteRound`: un minuto de cambios con el reloj de la sesión; mejor por pareja en la clave `changeBest` del blob);
   `wizard/state.ts` (`WizardRun`: críticos, bonus de cambio, fallos, llegada de enemigos, jefe, reinicio más lento; `TUNING`) y `pace.ts`.
   Sprites en `src/art/sprites-chords.ts`. `FakeControl.strum()` inyecta un rasgueo (cuerdas mudas, notas extrañas, fuerza).
+- `src/game/cohete/` y `src/game/techniques/` — Cohete: `state.ts` (`CoheteRun`: puertas, corazones, racha, tramos, reinicio más lento; una puerta limpia vale hasta 1,25x por
+  velocidad y una sucia la mitad: la limpieza puntúa antes que la velocidad) y `pace.ts` (segundos por puerta adaptativos, base 11 s - 0,5 por nivel, bajo +20 %; reutiliza
+  `nextLimit`/`restartLimit` de Ninja). `techniques/curve.ts`: `PitchCurve` (cents sobre la primera nota), `goalLevels`, `goalsReached`, `plotRange` que usan Diana y Cohete.
+  `FakeInput`: `fakeTechnique(time, kind, { mistake })` (pitch, half, flat, pick, step) y `FakeControl.technique()`; `GameInput.setTracking`.
 - `tests/helpers/robot.ts` — jugador robot: sintetiza el ejercicio con errores inyectables (`wrongRate`, `wrongChordRate` = acorde vecino
-  equivocado), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
+  equivocado, `pickRate`/`underbendRate` en técnicas), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
 
 ## Reglas
 

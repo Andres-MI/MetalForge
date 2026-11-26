@@ -112,7 +112,11 @@ Reglas que el código hace cumplir (cada una tiene su prueba en `tests/`):
 
 - Se oye el tono, no la cuerda ni el traste.
 - Los acordes se comprueban contra lo esperado; no se transcriben. Se miden ~230 ms tras el rasgueo; una cuerda silenciada cuya nota es la octava de otra que suena no se puede detectar (si hiciera falta: «fundamental más dos notas basta»). Medido solo con cuerdas sintéticas.
-- Bends y slides se siguen bien; los ligados son dudosos; el palm mute queda fuera.
+- Técnicas (Diana y Cohete): medido solo con cuerdas sintéticas (línea de retardo que cambia al sonar). Ligados 100 % (con ataque único), slides de 2-5 trastes ≥ 95 %,
+  bends dentro de 20 cents al llegar, ligados falsos en las trampas (dos púas seguidas, misma púa, vibrato, nota sola) menos del 3 % (guitarra 0 %, bajo hasta el 12 % en dos
+  púas separadas por menos de 0,15 s). Latencia: ligado ~45-55 ms, slide 230-340 ms (hay que verlo llegar). No distingue un bend de un slide del mismo tamaño ni un slide de
+  menos de ~60 ms de un ligado, y un pull-off con mucho dedo puede contar como ataque: por eso un ligado hecho con púa se acepta pero no es limpio. Con guitarra real
+  los números pueden ser peores (el sintetizador no tiene golpe del dedo, ni resonancias): pendiente de medir. El palm mute queda fuera.
 
 ## Etapa 2 (después del curso)
 

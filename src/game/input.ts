@@ -4,6 +4,7 @@
  * automation drive by hand. Events are always DetectorEvents with times on the "context timeline".
  */
 import { hasEmittedAt, type DetectorEvent } from '../detection/detector';
+import type { TechniqueKind } from '../model/exercise';
 import type { Instrument } from '../model/instrument';
 import type { ChordKind } from '../scoring/chord';
 import { chordSet } from '../scoring/chordSet';
@@ -178,4 +179,63 @@ export function fakeChord(time: number, chord: ChordKind, opts: { muted?: number
   for (const m of set.contradicting) strengths[m] = opts.foreign?.includes(m) ? 1 : 0;
   const first = fakePluck(time, chord.midis[0], { rms: opts.rms });
   return [...first, { type: 'strum', time, emittedAt: time + (opts.detectionDelay ?? 0.23), strengths, shadowed: [] }];
+}
+
+/** How a faked technique goes wrong: a wrong pluck, a bend that stops half way or 20 cents flat, picks instead of legato, a jump instead of a glide. */
+export type FakeTechniqueMistake = 'pitch' | 'half' | 'flat' | 'pick' | 'step';
+
+export interface FakeTechniqueOptions {
+  mistake?: FakeTechniqueMistake;
+  rms?: number;
+}
+
+/**
+ * The events of one technique as the real detector would report them (tracking on): the pluck, a pitch reading every
+ * 10 ms and the `legato` / `slide` events at the moment they would be recognised. `duration` is how long the whole move
+ * lasts after the pluck, so a script knows how far to advance. Nothing here is random.
+ */
+export function fakeTechnique(time: number, kind: TechniqueKind, opts: FakeTechniqueOptions = {}): { events: DetectorEvent[]; duration: number } {
+  const m0 = kind.path[0];
+  const mistake = opts.mistake;
+  if (mistake === 'pitch') return { events: fakePluck(time, m0 + 1, { rms: opts.rms }), duration: 0.3 };
+  const events: DetectorEvent[] = fakePluck(time, m0, { rms: opts.rms });
+  const freqOf = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+  // The pitch curve (fractional MIDI note) at `p` seconds after the pluck.
+  let curve: (p: number) => number;
+  let duration: number;
+  const lin = (p: number, a: number, b: number, from: number, to: number) => (p <= a ? from : p >= b ? to : from + ((to - from) * (p - a)) / (b - a));
+  if (kind.technique === 'slide') {
+    const m1 = kind.path[1];
+    curve = (p) => (mistake === 'step' ? (p < 0.4 ? m0 : m1) : lin(p, 0.3, 0.5, m0, m1));
+    duration = 0.9;
+    if (mistake === 'step') events.push({ type: 'legato', time: time + 0.4, emittedAt: time + 0.45, from: m0, to: m1, cents: (m1 - m0) * 100 });
+    else events.push({ type: 'slide', time: time + 0.4, emittedAt: time + 0.7, from: m0, to: m1, cents: (m1 - m0) * 100, duration: 0.2 });
+  } else if (kind.technique === 'bend') {
+    const full = (kind.semitones ?? 1) * (mistake === 'half' ? 0.5 : mistake === 'flat' ? 0.8 : 1);
+    const release = kind.release === true;
+    curve = (p) => (p < 0.8 ? m0 + lin(p, 0.25, 0.5, 0, full) : m0 + lin(p, 0.8, 1.05, full, release ? 0 : full));
+    duration = release ? 1.5 : 1.0;
+  } else {
+    // hammer-on, pull-off, legato series: a step every 0.25 s starting 0.3 s after the pluck
+    const steps = kind.path.slice(1);
+    const at = (i: number) => 0.3 + i * 0.25;
+    curve = (p) => {
+      let m = m0;
+      steps.forEach((to, i) => {
+        if (p >= at(i)) m = to;
+      });
+      return m;
+    };
+    steps.forEach((to, i) => {
+      const from = kind.path[i];
+      if (mistake === 'pick') events.push(...fakePluck(time + at(i), to, { rms: opts.rms }));
+      else events.push({ type: 'legato', time: time + at(i), emittedAt: time + at(i) + 0.05, from, to, cents: (to - from) * 100 });
+    });
+    duration = at(steps.length - 1) + 0.5;
+  }
+  for (let p = 0.03; p < duration; p += 0.01) {
+    const midi = curve(p);
+    events.push({ type: 'track', time: time + p, emittedAt: time + p + 0.02, freq: freqOf(midi), midi, clarity: 0.95, rms: 0.1, span: 0.03 });
+  }
+  return { events, duration };
 }

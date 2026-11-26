@@ -258,3 +258,7 @@ Object.assign(SPRITES, SCALES_SPRITES);
 // Forja and Hechicero (chords skill).
 import { CHORDS_SPRITES } from './sprites-chords';
 Object.assign(SPRITES, CHORDS_SPRITES);
+
+// Diana and Cohete (techniques skill).
+import { TECHNIQUES_SPRITES } from './sprites-techniques';
+Object.assign(SPRITES, TECHNIQUES_SPRITES);

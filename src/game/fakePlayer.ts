@@ -6,7 +6,7 @@ import { CHORDS, chordShape } from '../exercises/chords';
 import type { Target } from '../model/exercise';
 import { INSTRUMENTS, midiAt } from '../model/instrument';
 import type { ChordKind } from '../scoring/chord';
-import { fakeChord, fakePluck, type FakeInput } from './input';
+import { fakeChord, fakePluck, fakeTechnique, type FakeInput, type FakeTechniqueOptions } from './input';
 import type { GameSession } from './session';
 
 export interface FakePlayOptions {
@@ -43,7 +43,11 @@ export function playFake(session: GameSession, fake: FakeInput, opts: FakePlayOp
     if (skip.has(i)) return;
     const time = ideal + ((opts.offsetMs ?? 0) + (opts.jitterMs?.[i] ?? 0)) / 1000;
     lastTime = Math.max(lastTime, time);
-    fake.inject(t.kind.type === 'chord' ? fakeChord(time, t.kind) : fakePluck(time, midiFor(t)));
+    if (t.kind.type === 'technique') {
+      const tech = fakeTechnique(time, t.kind);
+      lastTime = Math.max(lastTime, time + tech.duration);
+      fake.inject(tech.events);
+    } else fake.inject(t.kind.type === 'chord' ? fakeChord(time, t.kind) : fakePluck(time, midiFor(t)));
   });
   for (const b of opts.strayBeats ?? []) fake.inject(fakePluck(clock.beatToTime(b)));
   const end = opts.untilBeat !== undefined ? clock.beatToTime(opts.untilBeat) : lastTime + 3;
@@ -76,6 +80,12 @@ export interface FakeControl {
    * Injected at now + `afterSec`, without advancing: advance ~0.3 s afterwards so the verdict arrives.
    */
   strum(opts?: { name?: string; mutedStrings?: number[]; foreign?: number[]; afterSec?: number; level?: number }): void;
+  /**
+   * Plays the technique the session waits for as the real detector would report it (`fakeTechnique`): the pluck, the pitch
+   * readings and the legato/slide events. Timed: on the beat of the target (+`offsetMs`); untimed: now + `afterSec`. Without
+   * advancing; returns the seconds the move lasts, so advance that much.
+   */
+  technique(opts?: FakeTechniqueOptions & { afterSec?: number; offsetMs?: number }): number;
   /** Candidates the session gave the input for the chord it waits for ({required, contradicting} MIDI lists). */
   candidates(): { required: number[]; contradicting: number[] };
 }
@@ -110,6 +120,20 @@ export function makeFakeControl(session: GameSession, fake: FakeInput): FakeCont
       // An untimed exercise ignores attacks before its start: never inject before the first moment the Judge listens.
       const earliest = session.exercise.timed ? -Infinity : session.clock.beat0Time + 0.05;
       fake.inject(fakeChord(Math.max(earliest, fake.now() + (opts.afterSec ?? 0)), chord, { muted, foreign: opts.foreign, level: opts.level }));
+    },
+    technique(opts = {}) {
+      const i = session.currentIndex;
+      const k = session.exercise.targets[i]?.kind;
+      if (!k || k.type !== 'technique') throw new Error('technique: the session is not waiting for a technique');
+      const timed = session.exercise.timed;
+      // An untimed exercise ignores attacks before its start: never inject before the first moment the Judge listens.
+      const earliest = timed ? -Infinity : session.clock.beat0Time + 0.05;
+      const time = timed
+        ? session.clock.beatToTime(session.exercise.targets[i].beat ?? 0) + (opts.offsetMs ?? 0) / 1000
+        : Math.max(earliest, fake.now() + (opts.afterSec ?? 0));
+      const tech = fakeTechnique(time, k, opts);
+      fake.inject(tech.events);
+      return tech.duration;
     },
     candidates: () => ({ required: [...fake.chordCandidates.required], contradicting: [...fake.chordCandidates.contradicting] }),
   };

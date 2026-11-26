@@ -12,6 +12,8 @@ export const GAMES: Record<string, GameDef> = {
   wizard: { id: 'wizard', title: 'Hechicero', skill: 'chords', mode: 'practice', scene: 'wizard', accent: 'amber', length: 5, cabinet: 'forge' },
   climb: { id: 'climb', title: 'Escalada', skill: 'scales', mode: 'learn', scene: 'climb', accent: 'violet', length: 40, cabinet: 'climb' },
   tower: { id: 'tower', title: 'Torre', skill: 'scales', mode: 'practice', scene: 'tower', accent: 'violet', length: 40, cabinet: 'climb' },
+  diana: { id: 'diana', title: 'Diana', skill: 'techniques', mode: 'learn', scene: 'diana', accent: 'magenta', length: 6, cabinet: 'techniques' },
+  cohete: { id: 'cohete', title: 'Cohete', skill: 'techniques', mode: 'practice', scene: 'cohete', accent: 'magenta', length: 6, cabinet: 'techniques' },
 };
 
 /** The game of a cabinet for a mode, if any. */
