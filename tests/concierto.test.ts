@@ -68,6 +68,23 @@ describe('Concierto: scoring (cleanliness before speed)', () => {
     expect(run.resolve('late', { chordStroke: true, change: true, clean: true }).lights).toBe(false);
   });
 
+  it('strokes over a missed chord score nothing, add no energy and leave the combo alone', () => {
+    const run = new ConciertoRun(60);
+    run.resolve('hit');
+    run.resolve('wrong', { chordStroke: true, change: true });
+    expect(run.combo).toBe(0);
+    const score = run.score;
+    const energy = run.energy;
+    const r = run.resolve('hit', { offChord: true });
+    expect(r.outcome).toBe('muffled');
+    expect(r.points).toBe(0);
+    expect(run.score).toBe(score);
+    expect(run.energy).toBe(energy);
+    expect(run.combo).toBe(0);
+    // a miss over a missed chord is still a miss
+    expect(run.resolve('miss', { offChord: true }).energyDelta).toBe(-MISS_ENERGY);
+  });
+
   it('the tempo never changes the points of a stroke', () => {
     const slow = new ConciertoRun(48);
     const fast = new ConciertoRun(80);

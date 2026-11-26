@@ -14,6 +14,7 @@
  *   hit                         on time        +100 x multiplier, energy +HIT_ENERGY, combo +1
  *   early/late                  off the beat   +40 x multiplier, energy +CLUMSY_ENERGY, combo halved
  *   miss/wrong                  dropped        energy -MISS_ENERGY (-WRONG_ENERGY), combo 0
+ *   any stroke over a missed chord (`offChord`)  muffled   nothing: no points, no energy, the combo stays where it is
  *   clean chord change (lights) a HIT on the first stroke of a chord that differs from the one before, with a clean chord:
  *                               +LIGHTS_POINTS x multiplier and the lights go off: energy +LIGHTS_ENERGY
  * Cleanliness beats speed: the multiplier (x1..x5, +1 every 5 clean strokes in a row) only grows with clean strokes, and
@@ -61,7 +62,7 @@ export function stageOf(energy: number): StageId {
   return STAGES[stageIndex(energy)].id;
 }
 
-export type Outcome = 'clean' | 'clumsy' | 'dropped' | 'lights';
+export type Outcome = 'clean' | 'clumsy' | 'dropped' | 'lights' | 'muffled';
 
 export interface StrokeInfo {
   /** The first stroke of a chord segment (the chord is judged on it). */
@@ -70,6 +71,11 @@ export interface StrokeInfo {
   change?: boolean;
   /** The spectral check found it clean (guitar) / bass notes need no check: the caller passes true when the root note was a hit. */
   clean?: boolean;
+  /**
+   * The chord of this stroke's segment was missed or wrong (guitar: the other strokes are only judged on time, so they must not
+   * pay for a chord that was not played). Such a stroke scores nothing, adds no energy and does not touch the combo.
+   */
+  offChord?: boolean;
 }
 
 export interface Resolution {
@@ -156,6 +162,10 @@ export class ConciertoRun {
       return { outcome, points, energyDelta: delta, lights, roundFailed, stageFrom, stageTo: this.stageNumber };
     };
     if (this.over) return { outcome: 'dropped', points: 0, energyDelta: 0, lights: false, roundFailed: false, stageFrom, stageTo: stageFrom };
+    if (info.offChord && (judgement === 'hit' || judgement === 'early' || judgement === 'late')) {
+      this.failed++;
+      return done('muffled', 0, 0);
+    }
     if (judgement === 'hit') {
       const points = CLEAN_POINTS * this.multiplier;
       // Lights: a clean chord right after a change of chord (guitar: spectral cleanliness; bass: the root was a hit).

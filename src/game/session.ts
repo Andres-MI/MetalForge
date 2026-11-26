@@ -157,6 +157,11 @@ export class GameSession {
     return this.judge.currentIndex;
   }
 
+  /** Index of the chord target the player works on (timed: the first unresolved chord target, attack strokes in between do not count); -1 when none. */
+  get currentChordIndex(): number {
+    return this.judge.currentChordIndex;
+  }
+
   pause(): void {
     this.clock.pause();
     this.metronome.stop();
