@@ -61,7 +61,7 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
   ],
   strumming: [
     'Negras con un acorde', 'Dos acordes, uno por compás', 'Corcheas seguidas', 'Abajo, abajo-arriba', 'Silencios en el patrón',
-    'Cambio a mitad de compás', 'Más acordes abiertos', 'Síncopa', 'Semicorcheas', 'Progresión de cuatro acordes',
+    'Cambio a mitad de compás', 'Más acordes abiertos', 'Síncopa', 'Semicorcheas sueltas', 'Progresión de cuatro acordes',
   ],
 };
 
@@ -78,8 +78,8 @@ const BASS_LEVELS: Partial<Record<SkillId, string[]>> = {
     'Raíz en la cuerda Mi o La', 'Línea a tempo sobre una progresión',
   ],
   strumming: [
-    'Negras con el bombo', 'Dos raíces, una por compás', 'Corcheas con el bombo', 'Patrón con bombo en 1 y 3', 'Silencios en el patrón',
-    'Cambio de raíz a mitad de compás', 'Más raíces: Re, Sol y Do', 'Contratiempos', 'Semicorcheas', 'Línea de bajo sobre una progresión',
+    'Negras con el bombo', 'Dos raíces, una por compás', 'Corcheas con el bombo', 'Negras y corcheas con el bombo', 'Silencios en el patrón',
+    'Cambio de raíz a mitad de compás', 'Más raíces: Re, Sol y Do', 'Contratiempos', 'Semicorcheas sueltas', 'Línea de bajo sobre una progresión',
   ],
 };
 

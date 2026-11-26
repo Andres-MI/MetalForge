@@ -17,10 +17,14 @@
  * `length` = number of BARS (default 8). Levels (ONE new difficulty each; `levelLabel` has the same table):
  *  1 quarter notes on one chord (Em; E on bass)        2 two chords, one per bar (Em, Am)       3 steady eighths
  *  4 quarters and eighths: down, down-up pattern        5 rests inside the pattern               6 the chord changes mid-bar (7-9 keep half of the bars split)
- *  7 more open chords (pairs from the whole list)       8 syncopation                            9 sixteenths
+ *  7 more open chords (pairs from the whole list)       8 syncopation                            9 sixteenths on the "e" and the "a"
  *  10 a four-chord progression (I-IV-V-I and friends), all the cells already known
  * Tempo changes per tier of three levels like rhythm (60/66/72/78), and levels 4, 7 and 10 (the tier starts) bring no new
  * rhythm cell, only a recombination, new chords or a longer progression.
+ * SIXTEENTHS (level 9): the detector cannot separate two strums less than ~0.2 s apart (the first one still rings and the
+ * second does not raise the energy enough: measured with the robot, every second stroke of a pair of sixteenths was lost on the
+ * guitar), so level 9 puts strokes on the "e" and the "a" of the beat but never two sixteenths in a row: the smallest gap is half a beat
+ * at every level from 3 on. The mid-bar change starts at the first stroke from beat 2 on.
  * Spacing rule: after the first stroke of a chord the next stroke comes at least half a beat later, so the verdict of the
  * spectral check (~0.23 s) is not disturbed by the next strum.
  *
@@ -50,13 +54,15 @@ export const PATTERNS = {
   sync1: [0, 1.5, 2, 3.5],
   sync2: [0, 1.5, 2.5, 3],
   sync3: [0, 0.5, 1.5, 2.5, 3.5],
-  s16a: [0, 0.5, 1, 1.25, 1.5, 2, 2.5, 2.75, 3, 3.5],
-  s16b: [0, 1, 1.5, 1.75, 2, 2.5, 3, 3.25, 3.5, 3.75],
+  /** Strokes on the "e" and the "a" of the beat, never two sixteenths in a row (see the note on sixteenths in the header). */
+  s16a: [0, 0.75, 1.5, 2, 2.75, 3.5],
+  s16b: [0, 1, 1.75, 2.5, 3.25],
+  s16c: [0, 0.5, 1.25, 2, 2.5, 3.25],
 } as const satisfies Record<string, Pattern>;
 
 const RESTS: Pattern[] = [PATTERNS.duRest1, PATTERNS.duRest2, PATTERNS.qRest1, PATTERNS.qRest2];
 const SYNC: Pattern[] = [PATTERNS.sync1, PATTERNS.sync2, PATTERNS.sync3];
-const SIXTEENTHS: Pattern[] = [PATTERNS.s16a, PATTERNS.s16b];
+const SIXTEENTHS: Pattern[] = [PATTERNS.s16a, PATTERNS.s16b, PATTERNS.s16c];
 
 interface Spec {
   /** Patterns of the newest difficulty (half of the bars, starting with the first) and every pattern allowed so far. */
@@ -131,13 +137,6 @@ function chordSequence(spec: Spec, level: number, bass: boolean, n: number, r: (
 /** Shortest distance (beats) between a chord's first stroke and the next stroke: the spectral check needs ~0.23 s alone. */
 export const CHORD_CLEARANCE = 0.5;
 
-/** The strokes of a bar split at beat 2: the second chord starts at the first stroke from beat 2 on (one is added at 2 if there is none). */
-function splitBar(pattern: Pattern): number[] {
-  const strokes = [...pattern];
-  if (!strokes.some((s) => s >= 2 && s < 2.5)) strokes.push(2);
-  return strokes.sort((a, b) => a - b);
-}
-
 /** Rhythm item of a stroke that does not start a chord. */
 function strokeItem(offset: number, bar: readonly number[]): string {
   const frac = offset - Math.floor(offset);
@@ -165,7 +164,7 @@ export function generateStrumming(opts: GenerateOptions): Exercise {
   for (let b = 0; b < bars; b++) {
     // Newest difficulty in every other bar, starting with the first.
     const pattern = b % 2 === 0 ? pick(r, spec.fresh) : pick(r, spec.pool);
-    const strokes = splits[b] ? splitBar(pattern) : [...pattern];
+    const strokes = [...pattern];
     const inBar = [...strokes];
     let seg = -1;
     let lastChordStroke = -Infinity;

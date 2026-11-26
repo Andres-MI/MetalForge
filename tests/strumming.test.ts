@@ -1,3 +1,4 @@
+import { runRobot } from './helpers/robot';
 import { describe, expect, it } from 'vitest';
 import { generate, levelLabel, MAX_LEVEL } from '../src/exercises';
 import { PAIRS } from '../src/exercises/chords';
@@ -69,7 +70,7 @@ describe('strumming generator', () => {
       expect(new Set(SEEDS.map((s) => JSON.stringify(gen(instrument, 7, s).targets))).size).toBeGreaterThan(1);
     });
 
-    it(`${instrument}: half a beat of clearance after a chord stroke; the quickest gap is a sixteenth only from level 9`, () => {
+    it(`${instrument}: half a beat of clearance after a chord stroke; the smallest gap is half a beat from level 3 on`, () => {
       for (const seed of SEEDS)
         for (const level of levels) {
           const ex = gen(instrument, level, seed);
@@ -79,8 +80,9 @@ describe('strumming generator', () => {
             expect(ex.targets[i + 1].beat! - t.beat!, `L${level} s${seed} beat ${t.beat}`).toBeGreaterThanOrEqual(CHORD_CLEARANCE);
           });
           const gapBeats = (minTargetGap(ex) * (ex.bpm ?? 60)) / 60;
-          if (level === 10) expect(gapBeats).toBeLessThanOrEqual(0.5 + 1e-9);
-          else expect(gapBeats, `L${level} s${seed}`).toBeCloseTo(level >= 9 ? 0.25 : level >= 3 ? 0.5 : 1, 5);
+          // the quickest gap is half a beat from level 3 on (the detector cannot split two strums 0.2 s apart): sixteenths sit on the 'e' and 'a'
+          expect(gapBeats, `L${level} s${seed}`).toBeGreaterThanOrEqual(level >= 3 ? 0.5 - 1e-9 : 1 - 1e-9);
+          if (level >= 3 && level <= 9) expect(gapBeats, `L${level} s${seed}`).toBeCloseTo(0.5, 5);
         }
     });
   }
@@ -148,5 +150,57 @@ describe('strumming generator', () => {
       expect(levelLabel('strumming', l, 'bass4').length).toBeGreaterThan(3);
     }
     expect(levelLabel('strumming', 1, 'bass4')).not.toBe(levelLabel('strumming', 1, 'guitar'));
+  });
+});
+
+describe('strumming robot (real detector and Judge)', { timeout: 60000 }, () => {
+  const LOG = process.env.ROBOT_LOG === '1';
+  for (const instrument of INSTS)
+    for (const level of levels) {
+      it(`perfect play of L${level} on ${instrument} scores > 95%`, () => {
+        const ex = gen(instrument, level, 7, 4);
+        const run = runRobot(ex, { seed: 3 });
+        const s = run.summary;
+        if (LOG) console.log(`STRUM ${instrument} L${level}: n=${ex.targets.length} acc=${s.accuracy.toFixed(3)} clean=${s.cleanliness.toFixed(3)} strays=${s.strays} stars=${s.stars} wrong=${s.wrong} miss=${s.miss}`);
+        expect(s.accuracy).toBeGreaterThan(0.95);
+      });
+    }
+});
+
+describe('imperfect strumming robots', { timeout: 60000 }, () => {
+  const ex = gen('guitar', 4, 5, 6);
+  const bass = gen('bass4', 4, 5, 6);
+
+  it('a perfect strum has no strays: the strings of one strum are not several attacks', () => {
+    for (const e of [ex, bass]) {
+      const run = runRobot(e, { seed: 3 });
+      expect(run.summary.strays).toBe(0);
+      expect(run.summary.stars).toBe(3);
+    }
+  });
+
+  it('150 ms late: drags and scores clearly lower; calibrating the latency recovers it', () => {
+    for (const e of [ex, bass]) {
+      const late = runRobot(e, { seed: 3, delayMs: 150 });
+      expect(late.summary.tendency).toBe('drag');
+      expect(late.summary.accuracy).toBeLessThan(0.6);
+      expect(late.summary.late).toBeGreaterThan(0.7 * late.summary.total);
+      expect(runRobot(e, { seed: 3, delayMs: 150, judge: { latencyOffset: 0.15 } }).summary.accuracy).toBeGreaterThan(0.95);
+    }
+  });
+
+  it('a neighbouring chord on the first stroke of a chord is wrong and only that stroke', () => {
+    const chords = ex.targets.filter((t) => t.kind.type === 'chord').length;
+    const run = runRobot(ex, { seed: 3, wrongChordRate: 0.5 });
+    expect(run.summary.wrong).toBe(Math.round(chords * 0.5));
+    expect(run.summary.strays).toBe(0);
+    expect(run.summary.accuracy).toBeGreaterThan(0.6);
+  });
+
+  it('skipped strokes are misses', () => {
+    for (const e of [ex, bass]) {
+      const run = runRobot(e, { seed: 3, skipRate: 0.25 });
+      expect(run.summary.miss).toBe(Math.round(e.targets.length * 0.25));
+    }
   });
 });

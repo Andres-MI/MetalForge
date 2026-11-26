@@ -98,6 +98,8 @@ interface Attempt {
   notes: number[];
   open: boolean;
   strum?: ChordHearing['strum'];
+  /** An `attack` target took this onset (mixed exercises, strumming): it is not a chord attempt and never a stray. */
+  consumed?: boolean;
 }
 
 /** Attacks closer than this to an open chord attempt are more strings of the same strum (spectral mode). */
@@ -126,6 +128,8 @@ export class Judge {
   private readonly wrongs: number[];
   private readonly attempts: Attempt[] = [];
   private readonly hasChords: boolean;
+  /** Chord targets AND attack targets in one exercise (strumming): the strings of a strum must not count as several attacks. */
+  private readonly mixed: boolean;
   private clock = -Infinity;
   private cursor = 0; // untimed
   private appeared: number; // untimed
@@ -144,6 +148,7 @@ export class Judge {
     this.wrongs = exercise.targets.map(() => 0);
     this.appeared = this.start;
     this.hasChords = exercise.targets.some((t) => t.kind.type === 'chord');
+    this.mixed = this.hasChords && exercise.targets.some((t) => t.kind.type === 'attack');
   }
 
   /** True when every target has a final result. */
@@ -159,6 +164,16 @@ export class Judge {
   /** Index of the target waiting for the player (untimed), or the first unresolved one (timed). */
   get currentIndex(): number {
     return this.ex.timed ? this.finals.findIndex((f) => !f) : this.cursor;
+  }
+
+  /**
+   * The chord target the player works on: the first unresolved one in a timed exercise (attack targets in between do not
+   * count: the strum check of the next chord must be ready before its first stroke), the current target when untimed.
+   * -1 when there is none.
+   */
+  get currentChordIndex(): number {
+    if (!this.ex.timed) return this.ex.targets[this.cursor]?.kind.type === 'chord' ? this.cursor : -1;
+    return this.ex.targets.findIndex((t, i) => !this.finals[i] && t.kind.type === 'chord');
   }
 
   /** Feeds detector events (any chunking). Returns what happened because of them. */
@@ -274,16 +289,24 @@ export class Judge {
   private onOnset(time: number, out: ScoredTarget[]): void {
     // A new attack ends any strum still collecting notes ("no other onset intervenes"). In spectral mode the strings of one
     // strum can trigger several attacks within ~80 ms: those belong to the strum already open.
-    const sameStrum = this.spectral && this.attempts.some((a) => a.open && time - a.time < STRUM_MERGE);
+    const sameStrum = (this.spectral || this.mixed) && this.attempts.some((a) => a.open && time - a.time < STRUM_MERGE);
     if (!sameStrum) {
       this.closeAttempts(out, true);
       if (this.hasChords) this.attempts.push({ time, notes: [], open: true });
     }
+    // Mixed exercises: the other strings of a strum already judged are not new attacks.
+    if (sameStrum && this.mixed) return;
 
     if (this.ex.timed) {
-      const c = this.timedCandidates(time, (t) => t.kind.type === 'attack');
-      if (c.length) this.settle(c[0].i, this.judgeDelta(c[0].delta), c[0].delta, out);
-      else if (this.ex.targets.some((t) => t.kind.type === 'attack')) this.strays++;
+      let c = this.timedCandidates(time, (t) => t.kind.type === 'attack');
+      // Mixed exercises: an onset nearer to a chord stroke than to an attack stroke belongs to the chord.
+      const chordNear = this.mixed ? this.timedCandidates(time, (t) => t.kind.type === 'chord')[0] : undefined;
+      if (c.length && chordNear && Math.abs(chordNear.delta) < Math.abs(c[0].delta)) c = [];
+      if (c.length) {
+        this.settle(c[0].i, this.judgeDelta(c[0].delta), c[0].delta, out);
+        const open = this.attempts.find((a) => a.open && a.time === time);
+        if (open) open.consumed = true;
+      } else if (this.ex.targets.some((t) => t.kind.type === 'attack') && !chordNear) this.strays++;
     } else if (this.ex.targets[this.cursor]?.kind.type === 'attack' && time >= this.appeared - 0.02) {
       const i = this.cursor;
       const delta = Math.max(0, time - this.appeared);
@@ -352,6 +375,7 @@ export class Judge {
 
   private finishAttempt(a: Attempt, out: ScoredTarget[]): void {
     a.open = false;
+    if (a.consumed) return;
     const i = this.attemptIndex(a);
     if (i === undefined) {
       this.strays++;

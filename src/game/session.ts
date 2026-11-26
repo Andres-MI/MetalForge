@@ -258,7 +258,7 @@ export class GameSession {
   /** The detector checks the chord the player is working on now: its tones plus the notes of look-alike chords. */
   private syncChordCandidates(): void {
     if (!this.spectralChords || this.released) return;
-    const i = this.judge.done ? -1 : this.judge.currentIndex;
+    const i = this.judge.done ? -1 : this.judge.currentChordIndex;
     if (i === this.candidatesFor) return;
     this.candidatesFor = i;
     const k = this.exercise.targets[i]?.kind;
