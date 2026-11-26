@@ -36,6 +36,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   equivocados/flojos, en silencio → reinicio más lento → resultados, nivel 10 a tempo) con la entrada falsa; en bajo toca las notas en orden;
   sale con código 1 si algo falla; capturas `test-results/chords-*`. `npx tsx scripts/make-chords-wav.ts <wav> correct|wrong [nivel]` +
   `node scripts/chords-audio.cjs <wav> [url] [nivel]` — Forja con rasgueos sintetizados (o con el vecino equivocado) como micrófono
+- `node scripts/strumming-fake.cjs [url] [guitar|bass4|bass5] [compas|concierto|all] [nivelCompas] [nivelConcierto]` — juega Compás y Concierto con la entrada
+  falsa: Compás (perfecta, 150 ms tarde, acorde equivocado con su mensaje, en silencio), Concierto (tres canciones perfectas: el público se llena, las
+  luces saltan con el cambio limpio y la sala crece hasta el estadio; tarde; acordes equivocados; en silencio → reinicio más lento ×3 → resultados;
+  nivel 10 a su tempo); sale con código 1 si algo falla; capturas `test-results/strumming-*`. Usa `scripts/strumming-lib.cjs` (`openStrumming`)
 - `node scripts/keys-rapid.cjs [url]` — ráfagas de teclas sin pausa en el salón y el selector de nivel: cada pulsación
   debe contar exactamente una vez
 - `npx tsx scripts/make-calibration-wav.ts <wav> [lagMs]` y `node scripts/calibrate.cjs <wav> [url] [etiqueta]` — WAV de
@@ -72,7 +76,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `keyboardFix.ts` (Phaser 3.90 repartía varias veces las teclas pulsadas en un mismo fotograma; se instala en `createGame`) y
   `hooks.ts` (`window.__metalforge`: `heard`, `scene`, `instrument`, `selected`, `backgroundEffects`, `useFakeInput`, `fake`,
   `judged`, `results` (con `arcade` en los arcades), `salto`, `fireflies`, `ninja`, `telar`, `portero`, `climb`, `tower`,
-  `calibration`, `audio`, `forge`, `wizard`, para automatizar).
+  `calibration`, `audio`, `forge`, `wizard`, `compas`, `concierto`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
   de la lista de `hubData.ts`), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
@@ -81,13 +85,13 @@ de construcción y sus prompts en `docs/FASES.md`.
   manual, repetir sondeo, borrar progreso con confirmación); `courseNav.ts` arranca pasos/repasos/jefes/Turbo y pasa cada resultado al
   flujo en marcha (`registry.get('flow')`). Juegos, por pareja aprender/arcade: `pulso`/`salto` (ritmo),
   `fireflies`/`ninja` (trastes; `fretsDraw.ts` dibuja el mástil de ambos), `telar`/`portero` (cuerdas; `stringsView.ts`
-  son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo). Una escena nueva se registra en `main.ts`.
+  son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo) y `compas`/`concierto` (rasgueo; `strummingDraw.ts`: `StrokeLane` = el patrón como carril de flechas hacia la línea de golpeo, flechas guía y tablatura de bajo). Una escena nueva se registra en `main.ts`.
 - `src/profile/` — perfil en IndexedDB tras la interfaz `KeyValueStorage` (`store.ts`; `idb.ts` real, `memory.ts`
   falsa para pruebas): instrumento, ajustes y un blob de progreso opaco por instrumento.
 - `src/ui/` — `palette.ts` es la única fuente de colores (claves + `paletteInt`); `style.css` centra el lienzo.
 - `scripts/` — banco de detección y pruebas en navegador.
 - `src/exercises/` — generadores puros y deterministas por semilla (`generate(skill, {instrument, level 1..10, seed,
-  length})`): ritmo, trastes, cuerdas, acordes y escalas. Cada nivel añade UNA dificultad; `itemId` estables. El bajo tiene plan propio de acordes
+  length})`): ritmo, trastes, cuerdas, acordes, escalas y rasgueo (`strumming.ts`: progresión + patrón de rasgueo en 4/4, `length` = compases; guitarra = un objetivo `chord` en el primer golpe de cada acorde y `attack` en los demás, bajo = notas raíz/quinta/octava de `bassNotes`; la flecha abajo/arriba solo es guía visual y no se puntúa; las semicorcheas van en la «e» y la «a» sin dos seguidas porque el detector no separa rasgueos a menos de ~0,2 s). Cada nivel añade UNA dificultad; `itemId` estables. El bajo tiene plan propio de acordes
   (`BASS_SPECS`, raíz-quinta-octava en forma cerrada) y `levelLabel(skill, level, instrument)` sus etiquetas. Los objetivos de
   acorde llevan `chord` (ordinal) para agrupar repeticiones. Criterios didácticos en `docs/DISENO.md`.
   Las zonas (`fretsZone`, `stringsZone`, `scalesZone`) no repiten tono: se prueba en `tests/exercises.test.ts`.
@@ -130,6 +134,12 @@ de construcción y sus prompts en `docs/FASES.md`.
   `forge/minute.ts` (`MinuteRound`: un minuto de cambios con el reloj de la sesión; mejor por pareja en la clave `changeBest` del blob);
   `wizard/state.ts` (`WizardRun`: críticos, bonus de cambio, fallos, llegada de enemigos, jefe, reinicio más lento; `TUNING`) y `pace.ts`.
   Sprites en `src/art/sprites-chords.ts`. `FakeControl.strum()` inyecta un rasgueo (cuerdas mudas, notas extrañas, fuerza).
+  `strumming/` (Compás y Concierto): `pattern.ts` (lee el ejercicio: `strokesOf` con la flecha de cada golpe y el primero de su acorde, `segmentsOf`, `kickBeats`) y
+  `kick.ts` (bombo sintetizado del bajo, beats 1 y 3, por altavoces: con auriculares); `concierto/` guarda las reglas puras del arcade de rasgueo: `state.ts`
+  (`ConciertoRun`: energía del público 0..100, etapas garaje → bar → sala → estadio, luces por cambio limpio, golpes sobre un acorde fallado = `muffled`, reinicio
+  más lento al vaciarse la sala, 3 canciones) y `pace.ts` (tempo adaptativo de `salto/pace.ts`). El `Judge` acepta ejercicios MIXTOS (`chord` + `attack`): las cuerdas
+  de un rasgueo no cuentan como ataques nuevos, el `strum` solo comprueba los `chord` y `currentChordIndex` (también en `GameSession`) dice qué acorde vigila el detector.
+  Sprites en `src/art/sprites-strumming.ts`.
 - `tests/helpers/robot.ts` — jugador robot: sintetiza el ejercicio con errores inyectables (`wrongRate`, `wrongChordRate` = acorde vecino
   equivocado), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
 

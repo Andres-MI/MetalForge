@@ -45,7 +45,7 @@ progreso.
 - **Telar:** los hilos son las cuerdas; se ilumina un patrón y lo tocas en orden.
 - **Forja:** formas el acorde y rasgueas hasta que suena limpio; después, cambios entre dos acordes.
 - **Escalada:** subes una pared tocando la escala en orden; después, modo libre dentro de la escala.
-- **Compás:** progresiones de acordes con un patrón de rasgueo.
+- **Compás:** progresiones de acordes con un patrón de rasgueo. El patrón corre como un carril de flechas (abajo/arriba) hacia la línea de golpeo, con el diagrama del acorde actual y el siguiente. Cada golpe se juzga por su momento y el primero de cada acorde, además, por el acorde (la verificación espectral de Forja). La dirección no se puntúa: el audio no distingue abajo de arriba, así que la flecha es solo una guía para la mano.
 - **Diana:** ves la curva de tu tono y la llevas hasta la línea objetivo.
 - **Eco:** el juego toca una frase corta y la repites.
 - **Cartógrafo:** te pide una nota en una cuerda; al acertar se revela el mapa del mástil.
@@ -64,7 +64,9 @@ progreso.
 - **Torre:** plataformas; cada nota de la escala en orden es un salto al piso siguiente. En las salas
   de jefe improvisas y solo hacen daño las notas de la escala.
 - **Concierto:** el rasgueo a tiempo llena la energía del público; los cambios de acorde disparan las
-  luces y la sala crece del garaje al estadio.
+  luces y la sala crece del garaje al estadio. Energía 0..100 (empieza en 40): a tiempo +3, tarde/pronto +1, fallo -7/-8, cambio limpio +6 más y 150 puntos de «luces»;
+  la sala es garaje (0), bar (30), sala (55) y estadio (80). Si la energía llega a 0 el público se va: la misma canción se repite más lenta (3 reinicios como mucho, luego
+  resultados). Tres canciones de 4 compases, tempo adaptado al acierto. Los golpes sobre un acorde que falló no puntúan ni dan energía. El tempo nunca multiplica los puntos.
 - **Cohete:** la altura de tu tono es la altura de una nave que cruza una cueva.
 - **Contraseña:** mazmorra de puertas; cada guardián pita una melodía y la repites para abrir.
 - **Código:** como un juego de mecanografía con notas; los enemigos bajan con el nombre de una nota.
@@ -81,8 +83,16 @@ progreso.
 
 - Los juegos de cuerdas y trastes se ajustan solos al número de cuerdas.
 - Forja y Hechicero piden fundamental, quinta y octava en lugar del acorde completo, con la forma cerrada 1-5-8 (traste r, r+2, r+2 en cuerdas contiguas; la raíz al aire solo en Mi y La). El bajo tiene su propio plan de diez niveles (Mi y La; Re, Sol y Do; cambio entre dos raíces; patrón de cuatro notas; raíz en la cuerda La; cambios entre todas; Fa; cambios con cuatro notas; raíz en la cuerda Mi o La; línea a tempo I-IV-V-I) y nombra los acordes por su raíz: no hay «cejilla», «potencia» ni Mi frente a Mi menor.
-- Compás y Concierto pasan a ser encajar un patrón de bajo con un bombo.
+- Compás y Concierto pasan a ser encajar un patrón de bajo con un bombo: cada golpe es una nota (raíz, quinta y octava de la forma cerrada 1-5-8, la raíz en el primer golpe del acorde, nunca el mismo tono dos veces seguidas) y un bombo sintetizado suena en los tiempos 1 y 3 (por los altavoces: mejor con auriculares). Plan de niveles propio (Mi; Mi y La; Re, Sol y Do; progresión I-IV-V-I) y etiquetas propias.
 - Las ventanas de acierto son algo más amplias: las notas graves tardan más en reconocerse.
+
+### Rasgueo (Compás y Concierto): niveles
+
+1 negras con un acorde (Mi menor; Mi en bajo) · 2 dos acordes, uno por compás · 3 corcheas seguidas · 4 abajo, abajo-arriba (negras y corcheas juntas) · 5 silencios dentro del patrón · 6 el acorde cambia a mitad de compás ·
+7 más acordes abiertos (Re, Sol, Do) · 8 síncopa · 9 semicorcheas en la «e» y la «a» · 10 progresión de cuatro acordes (I-IV-V-I y parecidas), dos vueltas. 8 compases en Compás, 4 por canción en Concierto.
+Detalles: el primer golpe de cada compás cae en el pulso 0; tras el primer golpe de un acorde el siguiente llega como pronto medio pulso después (la comprobación del acorde tarda ~0,23 s);
+solo acordes ya enseñados en el nivel equivalente de acordes. **Semicorcheas:** el detector no separa dos rasgueos a menos de ~0,2 s (medido con el robot: el segundo golpe de cada pareja de semicorcheas se perdía), así que
+el nivel 9 usa semicorcheas sueltas (en la «e» y la «a» del pulso, nunca dos seguidas): el hueco mínimo es medio pulso en todos los niveles desde el 3. El mejor del bajo (notas sueltas) sí aguantaría semicorcheas seguidas.
 
 ## Aspecto
 
@@ -103,6 +113,7 @@ Reglas que el código hace cumplir (cada una tiene su prueba en `tests/`):
 - **Ventanas de acierto.** Nunca más anchas que 0,3 (acierto) y 0,6 (exterior) veces el hueco mínimo entre notas del ejercicio; suelo de 0,04 s y 0,08 s por lo que necesita la detección.
 - **Estrellas.** 0 si casi no se tocó (menos de un cuarto de objetivos bien); 2 piden limpieza ≥ 0,75 y precisión ≥ 0,7 (todo tarde o todo pronto se queda en 1); 3 piden limpieza ≥ 0,9; las notas de más restan con tope.
 - **Escalas.** La tirada empieza y acaba en la tónica: de la tónica más grave de la posición a la siguiente (una octava en niveles 1-3 y en terceras, dos como máximo) y de vuelta.
+- **Rasgueo.** Cada acorde (un segmento: un compás o medio) se comprueba en su primer golpe; el tempo cambia por tramos de tres niveles (60/66/72/78) y los niveles 4, 7 y 10 solo recombinan celdas, añaden acordes o alargan la progresión, sin celda rítmica nueva.
 - **Ritmo.** El primer compás empieza con un ataque en el pulso 0; el tempo cambia por tramos de tres niveles (60/66/72/78), nunca a la vez que una celda nueva.
 - **Acordes de guitarra.** Cada acorde nuevo entra solo (Em y Am, E y A, Re, Sol, Do); en los niveles 1-5 se repite 2-4 veces seguido, así que el cambio no es la dificultad hasta el 6, cuyo par sale de una lista progresiva.
 - **Curso.** Aprender cubre todos los niveles que usan Practicar y el Jefe de su módulo (1..máximo). El sondeo concede solo niveles de Aprender (N-1, o N si es una sonda difícil de 6+ objetivos) y abre su módulo; nunca estrellas de arcade, así que no completa la práctica ni abre el siguiente módulo.

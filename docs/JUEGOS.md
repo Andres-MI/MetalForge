@@ -93,6 +93,16 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Probar: `fake.strum({ mutedStrings, foreign, level })` (guitarra) y `fake.pluckNote` (bajo); `fake.candidates()` da las notas que el detector vigila.
   Ver `scripts/chords-fake.cjs`.
 
+## Rasgueo (ejemplo: Compás y Concierto)
+
+- Ejercicio MIXTO: en guitarra el primer golpe de cada acorde es un objetivo `chord` (comprobación espectral) y los demás son `attack` (solo el momento); en bajo todo son
+  `note`. El `Judge` acepta esa mezcla (las cuerdas de un rasgueo ya juzgado no son ataques nuevos ni «de más») y `session.currentChordIndex` / `judge.currentChordIndex` dice qué
+  acorde vigila el detector aunque haya golpes `attack` sin resolver antes. `FakeControl.strum()` usa ese índice.
+- `StrokeLane` (`scenes/strummingDraw.ts`) dibuja el patrón como carril con la línea de golpeo; las flechas abajo/arriba (`strokesOf`) son solo guía: el audio no las distingue y no se puntúan.
+- Concierto es un arcade de 3 canciones sobre la misma entrada (`release`/`spawn` como Salto); el estado puro (`ConciertoRun`) está en `src/game/concierto/` y se prueba en `tests/concierto.test.ts`.
+  Bajo: `renderKickTrack` + `playBuffer` sueltan un bombo sintetizado en `session.clock.beat0Time`.
+- Probar: `scripts/strumming-fake.cjs`.
+
 ## Notas esperadas
 
 `GameSession.start()` llama a `input.setExpected(midis)` con las notas del ejercicio (`note` → su midi, `anyOf` y

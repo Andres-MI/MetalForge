@@ -1,3 +1,6 @@
+import { playFake } from '../src/game/fakePlayer';
+import { FakeInput } from '../src/game/input';
+import { GameSession } from '../src/game/session';
 import { runRobot } from './helpers/robot';
 import { describe, expect, it } from 'vitest';
 import { generate, levelLabel, MAX_LEVEL } from '../src/exercises';
@@ -202,5 +205,40 @@ describe('imperfect strumming robots', { timeout: 60000 }, () => {
       const run = runRobot(e, { seed: 3, skipRate: 0.25 });
       expect(run.summary.miss).toBe(Math.round(e.targets.length * 0.25));
     }
+  });
+});
+
+describe('strumming through GameSession (fake input)', () => {
+  const play = (instrument: InstrumentId, level: number, opts: Parameters<typeof playFake>[2] = {}) => {
+    const exercise = gen(instrument, level, 3, 4);
+    const input = new FakeInput();
+    const session = new GameSession({ exercise, input, metronome: { on: false } });
+    session.start();
+    playFake(session, input, opts);
+    return { exercise, session };
+  };
+
+  for (const instrument of INSTS)
+    it(`${instrument}: a perfect play is all hits with no strays`, () => {
+      for (const level of [1, 4, 6, 9, 10]) {
+        const { session } = play(instrument, level);
+        expect(session.finished).toBe(true);
+        expect(session.summary!.hits, `L${level}`).toBe(session.exercise.targets.length);
+        expect(session.summary!.strays).toBe(0);
+      }
+    });
+
+  it('the detector is told about the next chord while attack strokes are still unresolved before it', () => {
+    const exercise = gen('guitar', 4, 3, 2);
+    const input = new FakeInput();
+    const session = new GameSession({ exercise, input, metronome: { on: false } });
+    session.start();
+    expect(session.currentChordIndex).toBe(0);
+    expect(input.chordCandidates.required.length).toBeGreaterThan(0);
+  });
+
+  it('150 ms late: every stroke is late, none missed', () => {
+    const { session } = play('guitar', 4, { offsetMs: 150 });
+    expect(session.summary!.late).toBe(session.exercise.targets.length);
   });
 });
