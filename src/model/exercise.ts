@@ -21,7 +21,25 @@ export type TargetKind =
   | { type: 'note'; midi: number; pos?: FretPos } // one pitch; pos is the suggested fingering
   | { type: 'pitchClass'; pc: number } // any octave of a note name (fretboard games)
   | { type: 'chord'; name: string; midis: number[]; shape?: FretPos[] }
-  | { type: 'anyOf'; midis: number[] }; // free play inside a scale
+  | { type: 'anyOf'; midis: number[] } // free play inside a scale
+  | TechniqueKind; // pluck a note and then move its pitch (slide, hammer-on, pull-off, bend)
+
+/** How a note's pitch moves after the pluck. Hammer-on = legato up, pull-off = legato down, `legato` = a series of both. */
+export type TechniqueName = 'slide' | 'hammer' | 'pull' | 'legato' | 'bend';
+
+/**
+ * `path` = MIDI notes in order: the first is plucked, the next ones are reached without plucking again (slide: gliding;
+ * hammer/pull/legato: stepping). A bend has one note and `semitones` (1 or 2) above it; `release` asks to bring it back.
+ * `pos` is the suggested fingering of the first note.
+ */
+export interface TechniqueKind {
+  type: 'technique';
+  technique: TechniqueName;
+  path: number[];
+  semitones?: number;
+  release?: boolean;
+  pos?: FretPos;
+}
 
 export interface Target {
   /** Stable id of the smallest thing we track mastery for, e.g. "frets:guitar:s0:f3" or "chords:Em>Am". */

@@ -1,5 +1,6 @@
 import type { TargetResult } from '../model/exercise';
 import type { ChordAnalysis } from './chord';
+import type { TechniqueAnalysis } from './technique';
 
 /** A TargetResult plus what the Judge knows about how it came about. Backwards compatible with TargetResult. */
 export interface ScoredTarget extends TargetResult {
@@ -12,6 +13,8 @@ export interface ScoredTarget extends TargetResult {
   heard?: number[];
   /** Chord targets judged with the spectral check: which tones were missing or foreign, and how clean the strum was. */
   chord?: ChordAnalysis;
+  /** Technique targets: how the move went (picked instead of legato, bend error, step reached, why it failed). */
+  technique?: TechniqueAnalysis;
 }
 
 export interface RoundSummary {

@@ -7,6 +7,7 @@ import { generateFrets } from './frets';
 import { generateRhythm } from './rhythm';
 import { generateScales } from './scales';
 import { generateStrings } from './strings';
+import { generateTechniques } from './techniques';
 
 export { MAX_LEVEL, type GenerateOptions } from './common';
 export { generateChords, bassNotes, chordShape, CHORDS } from './chords';
@@ -14,6 +15,7 @@ export { generateFrets, fretsZone } from './frets';
 export { generateRhythm, rhythmBpm } from './rhythm';
 export { generateScales, scalesZone } from './scales';
 export { generateStrings, stringsZone } from './strings';
+export { generateTechniques, techniqueName, TECHNIQUES_BPM } from './techniques';
 
 export const FIRST_BATCH: SkillId[] = ['rhythm', 'frets', 'strings', 'chords', 'scales'];
 
@@ -29,6 +31,8 @@ export function generate(skill: SkillId, opts: GenerateOptions): Exercise {
       return generateChords(opts);
     case 'scales':
       return generateScales(opts);
+    case 'techniques':
+      return generateTechniques(opts);
     default:
       throw new Error(`Habilidad sin generador todavía: ${skill}`);
   }
@@ -55,6 +59,10 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
     'Pentatónica menor, primera posición', 'Subir y bajar', 'Escala mayor', 'Terceras en la pentatónica', 'Terceras en la mayor',
     'Pentatónica, segunda posición', 'Pentatónica, otra posición', 'Mayor, posición del traste 7', 'Terceras en otra posición', 'Escala a tempo',
   ],
+  techniques: [
+    'Slide de dos trastes', 'Slide largo', 'Hammer-on', 'Pull-off', 'Ligados en serie',
+    'Bend de medio tono', 'Bend de un tono', 'Bend y suelta', 'Mezcla de técnicas', 'Mezcla a tempo',
+  ],
 };
 
 /**
@@ -68,6 +76,11 @@ const BASS_LEVELS: Partial<Record<SkillId, string[]>> = {
     'Mi y La: raíz, quinta y octava', 'Re, Sol y Do: la forma cerrada', 'Cambio entre dos raíces', 'Patrón de cuatro notas',
     'Cambios con la raíz en la cuerda La', 'Cambios entre todas las raíces', 'Fa', 'Cambios con el patrón de cuatro notas',
     'Raíz en la cuerda Mi o La', 'Línea a tempo sobre una progresión',
+  ],
+  // A bass does not bend a whole tone: level 7 asks for the longest slides instead and the bend with release stays at a semitone.
+  techniques: [
+    'Slide de dos trastes', 'Slide largo', 'Hammer-on', 'Pull-off', 'Ligados en serie',
+    'Bend de medio tono', 'Slides de cuatro y cinco trastes', 'Bend de medio tono y suelta', 'Mezcla de técnicas', 'Mezcla a tempo',
   ],
 };
 
