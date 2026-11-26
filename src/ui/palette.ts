@@ -11,6 +11,11 @@ export const PALETTE = {
   dim: '#5b7399',
   amber: '#ff9a3d',
   blue: '#4d8dff',
+  // Second batch of cabinets (fase 9e): one more hue each so eleven machines do not repeat a colour.
+  coral: '#ff5c5c',
+  gold: '#ffd23d',
+  mint: '#3dffa0',
+  sky: '#8fd3ff',
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

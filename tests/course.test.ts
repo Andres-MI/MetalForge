@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { BASS_COURSE, courseFor, GUITAR_COURSE, PLACEMENT_PROBES } from '../src/course/data';
+import { BASS_COURSE, courseFor, GUITAR_COURSE, PLACEMENT_PROBES, UNPROBED_SKILLS } from '../src/course/data';
 import { emptyCourse, migrateLegacy, readCourse, readLevels, readTurbo, setManual, setPlacement, writeLevel, writeStep, writeTurbo } from '../src/course/blob';
 import { deriveCourse, highestCleared, newlyCompleted, newlyUnlocked, starsAt, unlockedSkills } from '../src/course/progress';
 import { advance, bossFlow, bossPassed, meanStars, reviewFlow, turboFlow, turboRecord, turboStartLevel } from '../src/course/flow';
 import { nextProbe, placementCredit, placementFromResults, skippedPlacement, type ProbeResult } from '../src/course/placement';
-import { bestExercise, dueBySkill, planReview, skillOfItem, summarizeReview } from '../src/course/review';
+import { bestExercise, dueBySkill, planReview, ROUND_SECONDS, skillOfItem, summarizeReview } from '../src/course/review';
 import { generate, MAX_LEVEL } from '../src/exercises';
 import { describeTarget } from '../src/course/describe';
 import { GAMES } from '../src/game/registry';
 import type { InstrumentId } from '../src/model/instrument';
 import { DAY_MS, emptyMastery, toJSON, updateMastery } from '../src/progress';
 import type { Judgement } from '../src/model/exercise';
+import type { PlayStep } from '../src/course/types';
 
 const INSTRUMENT_IDS: InstrumentId[] = ['guitar', 'bass4', 'bass5'];
 const ctx = { calibrated: false };
@@ -85,9 +86,11 @@ describe('datos del curso', () => {
         expect(final.modules.every((m) => m.unlocked)).toBe(true);
       });
 
-      it('las pruebas del sondeo se generan y cubren cada habilidad del curso', () => {
+      it('las pruebas del sondeo se generan y cubren cada habilidad del curso salvo las que no tienen sonda a propósito', () => {
         const skills = new Set(course.modules.map((m) => m.skill).filter(Boolean));
-        expect(new Set(PLACEMENT_PROBES.map((g) => g[0].skill))).toEqual(skills);
+        const probed = new Set(PLACEMENT_PROBES.map((g) => g[0].skill));
+        for (const sk of skills) expect(probed.has(sk!) !== UNPROBED_SKILLS.includes(sk!), `${sk}: o tiene sonda o está en UNPROBED_SKILLS`).toBe(true);
+        expect(new Set([...probed, ...UNPROBED_SKILLS])).toEqual(skills);
         for (const group of PLACEMENT_PROBES) {
           expect(group[0].level).toBeLessThan(group[1].level);
           for (const p of group) expect(generate(p.skill, { instrument: id, level: p.level, seed: 1, length: p.length }).targets.length).toBeGreaterThan(0);
@@ -97,8 +100,8 @@ describe('datos del curso', () => {
   }
 
   it('el orden de la guitarra sigue el documento y el del bajo pone las escalas antes que raíz-quinta-octava', () => {
-    expect(GUITAR_COURSE.modules.map((m) => m.id)).toEqual(['prep', 'rhythm', 'frets', 'strings', 'chords', 'scales']);
-    expect(BASS_COURSE.modules.map((m) => m.id)).toEqual(['prep', 'rhythm', 'frets', 'strings', 'scales', 'chords']);
+    expect(GUITAR_COURSE.modules.map((m) => m.id)).toEqual(['prep', 'rhythm', 'frets', 'fretboard', 'strings', 'chords', 'strumming', 'scales', 'techniques', 'ear']);
+    expect(BASS_COURSE.modules.map((m) => m.id)).toEqual(['prep', 'rhythm', 'frets', 'fretboard', 'strings', 'scales', 'chords', 'strumming', 'techniques', 'ear']);
     expect(courseFor('bass4')).toBe(courseFor('bass5'));
     // Rhythm and frets come before the chords of the bass.
     const ids = BASS_COURSE.modules.map((m) => m.id);
@@ -616,5 +619,98 @@ describe('sondeo: lo que concede', () => {
     expect(starsAt(old, 'pulso', 5)).toBe(2);
     expect(starsAt(old, 'salto', 3)).toBe(0);
     expect(state(old).unlocked).toContain('scales');
+  });
+});
+
+describe('segunda tanda en el curso (fase 9e): Notas del mástil, Rasgueo, Técnicas y Oído', () => {
+  const NEW_SKILLS = ['fretboard', 'strumming', 'techniques', 'ear'] as const;
+  const practiceOf = (course: typeof GUITAR_COURSE, id: string) => course.modules.find((m) => m.id === id)!.steps.find((s) => s.kind === 'practice')! as PlayStep;
+  const clear = (b: unknown, course: typeof GUITAR_COURSE, id: string) => {
+    const p = practiceOf(course, id);
+    return p.goals.reduce((acc, g) => star(acc, p.game, g.level, 2), b);
+  };
+
+  it('cada habilidad nueva tiene módulo en guitarra y en bajo, con su máquina, y los acentos no se repiten entre máquinas', () => {
+    for (const course of [GUITAR_COURSE, BASS_COURSE]) {
+      for (const sk of NEW_SKILLS) expect(course.modules.filter((m) => m.skill === sk), `${course.family} ${sk}`).toHaveLength(1);
+      const lit = course.modules.filter((m) => m.skill !== null);
+      expect(new Set(lit.map((m) => m.accent)).size, 'un acento por módulo').toBe(lit.length);
+      expect(new Set([...lit.map((m) => m.accent), 'magenta']).size, 'ninguno como el del afinador').toBe(lit.length + 1);
+      for (const m of lit) for (const s of m.steps) if (s.kind === 'learn' || s.kind === 'practice') expect(GAMES[s.game].accent, `${m.id} ${s.game}`).toBe(m.accent);
+    }
+  });
+
+  it('Notas del mástil se abre con Trastes (sin esperar a Cuerdas), Rasgueo con Acordes y Técnicas y Oído con Escalas', () => {
+    let g: unknown = clear({}, GUITAR_COURSE, 'rhythm');
+    g = clear(g, GUITAR_COURSE, 'frets');
+    expect(state(g).unlocked).toEqual(expect.arrayContaining(['fretboard', 'strings']));
+    expect(state(g).unlocked).not.toContain('strumming');
+    g = clear(clear(g, GUITAR_COURSE, 'strings'), GUITAR_COURSE, 'chords');
+    expect(state(g).unlocked).toEqual(expect.arrayContaining(['strumming', 'scales']));
+    expect(state(g).unlocked).not.toContain('techniques');
+    g = clear(g, GUITAR_COURSE, 'scales');
+    expect(state(g).unlocked).toEqual(expect.arrayContaining(['techniques', 'ear']));
+    // Bass: Técnicas and Oído hang from Escalas, which comes BEFORE Acordes; Rasgueo waits for the chords.
+    const run = (b: unknown) => deriveCourse(BASS_COURSE, b, ctx);
+    let b: unknown = clear(clear(clear(clear({}, BASS_COURSE, 'rhythm'), BASS_COURSE, 'frets'), BASS_COURSE, 'strings'), BASS_COURSE, 'scales');
+    expect(run(b).unlocked).toEqual(expect.arrayContaining(['chords', 'techniques', 'ear']));
+    expect(run(b).unlocked).not.toContain('strumming');
+    b = clear(b, BASS_COURSE, 'chords');
+    expect(run(b).unlocked).toContain('strumming');
+  });
+
+  it('el sondeo no abre las habilidades nuevas ni aunque sea perfecto, y su repaso sigue cerrado sin haberlas jugado', () => {
+    const good = placementFromResults(PLACEMENT_PROBES.flat().map((p) => ({ skill: p.skill, level: p.level, stars: 3 })), NOW);
+    for (const course of [GUITAR_COURSE, BASS_COURSE]) {
+      const s = deriveCourse(course, setPlacement({}, good), ctx);
+      for (const sk of NEW_SKILLS) expect(s.unlocked, sk).not.toContain(course.modules.find((m) => m.skill === sk)!.id);
+      for (const ms of s.modules.filter((m) => (NEW_SKILLS as readonly string[]).includes(m.module.skill ?? ''))) expect(ms.steps.find((x) => x.id === 'review')!.open).toBe(false);
+    }
+  });
+
+  it('todo juego con escena tiene duración estimada de ronda para el repaso', () => {
+    for (const g of Object.values(GAMES).filter((x) => x.scene)) expect(ROUND_SECONDS[g.id], g.id).toBeGreaterThan(0);
+  });
+
+  for (const id of INSTRUMENT_IDS)
+    for (const skill of NEW_SKILLS)
+      it(`el repaso planifica ${skill} en ${id}: encuentra nivel y semilla que contienen los elementos flojos`, () => {
+        const learn = Object.values(GAMES).find((g) => g.skill === skill && g.mode === 'learn')!;
+        const ex = generate(skill, { instrument: id, level: 3, seed: 5, length: learn.length });
+        const ids = [...new Set(ex.targets.map((t) => t.itemId))].slice(0, 6);
+        let m = emptyMastery();
+        for (const item of ids) m = updateMastery(m, [res(item, 'miss')], NOW - 5 * DAY_MS);
+        const plan = planReview({ now: NOW, instrument: id, mastery: m, skills: [skill], levelCap: { [skill]: 4 }, maxRounds: 2, minRounds: 1 });
+        expect(plan.rounds.length).toBeGreaterThanOrEqual(1);
+        const r = plan.rounds[0];
+        expect(r.skill).toBe(skill);
+        expect(GAMES[r.gameId].skill).toBe(skill);
+        expect(r.covered, 'el ejercicio elegido contiene elementos buscados').toBeGreaterThan(0);
+        const again = generate(skill, { instrument: id, level: r.level, seed: r.seed, length: GAMES[r.gameId].length });
+        expect(again.targets.some((t) => r.items.includes(t.itemId))).toBe(true);
+        expect(skillOfItem(ids[0])).toBe(skill);
+      });
+
+  it('describeTarget escribe notas con nombre español, técnicas y frases de oído (sin números sueltos)', () => {
+    const asked = generate('fretboard', { instrument: 'guitar', level: 6, seed: 1, length: 4 });
+    const a = describeTarget(asked, 0);
+    expect(a.big).toMatch(/^(Do|Re|Mi|Fa|Sol|La|Si)$/);
+    expect(a.small).toBe('Cualquier octava');
+    expect(a.midis).toEqual([]);
+    const byString = describeTarget(generate('fretboard', { instrument: 'guitar', level: 2, seed: 1, length: 4 }), 0);
+    expect(byString.small).toMatch(/^Cuerda .+ \(\d\)$/);
+    const exact = describeTarget(generate('fretboard', { instrument: 'bass4', level: 9, seed: 1, length: 4 }), 0);
+    expect(exact.big).toMatch(/^[A-Za-z]+[#b]?\d$/);
+    for (const level of [1, 3, 4, 6, 8]) {
+      const t = generate('techniques', { instrument: 'guitar', level, seed: 2, length: 4 });
+      const d = describeTarget(t, 0);
+      expect(d.small, `técnica del nivel ${level}`).toMatch(/Slide|Hammer-on|Pull-off|Ligados|Bend/);
+      expect(d.midis).toHaveLength(1);
+    }
+    const ear = generate('ear', { instrument: 'guitar', level: 3, seed: 1, length: 8 });
+    expect(describeTarget(ear, 0).small).toMatch(/^Frase 1 · nota 1 de \d+$/);
+    expect(describeTarget(ear, ear.targets.length - 1).small).toMatch(/^Frase \d+ · nota \d+ de \d+$/);
+    const strum = generate('strumming', { instrument: 'guitar', level: 3, seed: 1, length: 8 });
+    expect(describeTarget(strum, 0).chord).toBeTruthy();
   });
 });
