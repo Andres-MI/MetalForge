@@ -258,3 +258,7 @@ Object.assign(SPRITES, SCALES_SPRITES);
 // Forja and Hechicero (chords skill).
 import { CHORDS_SPRITES } from './sprites-chords';
 Object.assign(SPRITES, CHORDS_SPRITES);
+
+// Cartógrafo and Código (fretboard skill).
+import { FRETBOARD_SPRITES } from './sprites-fretboard';
+Object.assign(SPRITES, FRETBOARD_SPRITES);

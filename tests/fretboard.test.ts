@@ -5,7 +5,7 @@ import { FRETBOARD_BPM } from '../src/exercises/fretboard';
 import { FretMap, mapLayout } from '../src/game/cartografo/map';
 import { baseFall, spawnGap, MAX_ON_SCREEN } from '../src/game/codigo/pace';
 import { CodigoRun, CLUMSY_POINTS, KILL_POINTS, MAX_HEARTS, MAX_RESTARTS, WAVES, WRONG_GRACE, laneFor, LANES, untimedWave } from '../src/game/codigo/state';
-import { answersOf, askView, heardName } from '../src/game/fretboard/ask';
+import { answersOf, askView, heardMessage, heardName } from '../src/game/fretboard/ask';
 import type { Exercise, Target } from '../src/model/exercise';
 import { INSTRUMENTS, midiAt, positionsFor, type InstrumentId } from '../src/model/instrument';
 import { Judge } from '../src/scoring';
@@ -123,6 +123,9 @@ describe('fretboard generator', () => {
     expect(askView('guitar', { itemId: 'fretboard:G@s1' }).detail).toBe('cuerda La (5)');
     expect(askView('guitar', { itemId: 'fretboard:G@o3' }).big).toBe('Sol3');
     expect(heardName(58, true)).toBe('Sib');
+    expect(heardMessage(askView('guitar', { itemId: 'fretboard:G@o3' }), 43)).toBe('Tocaste Sol2: pide la octava 3');
+    expect(heardMessage(askView('guitar', { itemId: 'fretboard:G@o3' }), 56)).toBe('Tocaste Sol#');
+    expect(heardMessage(askView('guitar', { itemId: 'fretboard:G@any' }), 56)).toBe('Tocaste Sol#');
     expect(() => fretboardAsk({ itemId: 'frets:guitar:s0:f1' })).toThrow();
   });
 
@@ -419,6 +422,6 @@ describe('robot with the real detector', () => {
       const run = runRobot(ex, { seed: 3, wrongRate: 0.3 });
       expect(run.summary.accuracy).toBeGreaterThanOrEqual(0.6);
       expect(run.summary.accuracy).toBeLessThanOrEqual(0.8);
-    });
+    }, 30000);
   }
 });

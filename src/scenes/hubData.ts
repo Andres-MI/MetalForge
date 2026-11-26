@@ -23,6 +23,7 @@ export const HUB_GAMES: HubGame[] = [
   { id: 'loom', title: 'Telar / Portero', skill: 'Cambio de cuerda', description: 'Salta de cuerda en cuerda sin perder el hilo.', accent: 'blue', icon: 'icon-loom' },
   { id: 'forge', title: 'Forja / Hechicero', skill: 'Acordes y cambios', description: 'Forma el acorde y rasguéalo hasta que suene.', accent: 'amber', icon: 'icon-forge' },
   { id: 'climb', title: 'Escalada / Torre', skill: 'Escalas', description: 'Sube la pared tocando la escala en orden.', accent: 'violet', icon: 'icon-climb' },
+  { id: 'fretboard', title: 'Cartógrafo / Código', skill: 'Notas del mástil', description: 'Dibuja el mapa del mástil nota a nota.', accent: 'magenta', icon: 'icon-fretboard' },
   { id: 'tuner', title: 'Afinador', skill: 'Herramienta', description: 'Afina cada cuerda con la aguja de cents.', scene: 'tuner', accent: 'magenta', icon: 'icon-fork' },
   { id: 'turbo', title: 'Turbo', skill: 'Velocidad', description: 'El tempo sube en bucle hasta que caigas.', scene: 'turbo', accent: 'amber', icon: 'icon-bolt' },
 ];

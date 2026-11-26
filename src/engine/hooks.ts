@@ -262,6 +262,60 @@ export interface WizardHook {
   over: boolean;
 }
 
+/** What the asked note of Cartógrafo and Código looks like to automation (`answers` = every MIDI note that is right). */
+export interface FretboardAskHook {
+  /** Name as shown: "Sol", "Sib", "Sol3". */
+  name: string;
+  /** Second line: "cuerda La (5)", "cualquier octava"... */
+  detail: string;
+  /** Asked string (index, 0 = lowest) or null; pitch class 0..11; octave or null. */
+  string: number | null;
+  pc: number;
+  octave: number | null;
+  /** Every MIDI note on the neck of the level that answers it, lowest first (several octaves when any octave is right). */
+  answers: number[];
+}
+
+/** Cartógrafo (learn, fretboard notes) live state for automation. */
+export interface CartografoHook {
+  index: number;
+  total: number;
+  timed: boolean;
+  /** The asked note (null once every target is done). */
+  ask: FretboardAskHook | null;
+  /** Cells discovered so far ("string:fret") and cells the level can reveal. */
+  cells: string[];
+  mapTotal: number;
+  caught: number;
+  skipped: number;
+  /** Name of the last wrong note ('' none) and the message on screen. */
+  heard: string;
+  msg: string;
+  over: boolean;
+}
+
+/** Código (arcade, fretboard notes) live state for automation. */
+export interface CodigoHook {
+  wave: number;
+  waves: number;
+  attempt: number;
+  restarts: number;
+  hearts: number;
+  score: number;
+  combo: number;
+  bestCombo: number;
+  multiplier: number;
+  /** Seconds an enemy takes to fall right now. */
+  fall: number;
+  /** Falling enemies, the lowest first: target index, how far they fell (0..1) and what they ask. */
+  foes: { index: number; progress: number; x: number; y: number; ask: FretboardAskHook }[];
+  /** Last wrong note name ('' none), banner and message on screen. */
+  heard: string;
+  banner: string;
+  msg: string;
+  over: boolean;
+}
+
 /** Course screen and hub, for automation. */
 export interface CourseHook {
   /** Per module: id, open?, boss passed?, why it is open, and each step's id with done/open. */
@@ -356,6 +410,9 @@ export interface MetalforgeHooks {
   /** Forja (learn) and Hechicero (arcade) live state, or null outside them. */
   forge: ForgeHook | null;
   wizard: WizardHook | null;
+  /** Cartógrafo (learn) and Código (arcade) live state, or null outside them. */
+  cartografo: CartografoHook | null;
+  codigo: CodigoHook | null;
   /** Course screen / hub, flow, placement and profile access (see the interfaces above). */
   course: CourseHook | null;
   flow: FlowHook | null;
@@ -391,6 +448,8 @@ export const hooks: MetalforgeHooks = {
   tower: null,
   forge: null,
   wizard: null,
+  cartografo: null,
+  codigo: null,
   course: null,
   flow: null,
   placement: null,

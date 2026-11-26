@@ -31,7 +31,7 @@ export const WRONG_GRACE = 0.25;
 /** When the screen empties the next enemy comes this many seconds later (not after the whole gap). */
 export const NEXT_DELAY = 0.6;
 /** Columns the enemies fall in. Consecutive enemies are 3 columns apart, so the three on screen never overlap. */
-export const LANES = 5;
+export const LANES = 4;
 
 export const comboMultiplier = (combo: number): number => Math.min(MAX_MULTIPLIER, 1 + Math.floor(Math.max(0, combo) / 5));
 

@@ -1,5 +1,5 @@
 /** What a fretboard target looks like to the player (pure text, shared by Cartógrafo and Código). */
-import { fretboardAsk, fretboardZone, pcName, stringName } from '../../exercises/fretboard';
+import { fretboardAsk, fretboardZone, octaveOf, pcName, stringName } from '../../exercises/fretboard';
 import type { Target } from '../../model/exercise';
 import { INSTRUMENTS, midiAt, type InstrumentId } from '../../model/instrument';
 import { stringNumber } from '../chords/names';
@@ -30,6 +30,13 @@ export function askView(instrument: InstrumentId, target: Pick<Target, 'itemId'>
 /** Name of a note the player sounded, spelled like the question ("Tocaste Sib"). */
 export function heardName(midi: number, flat: boolean): string {
   return pcName(midi, flat ? 'flat' : 'sharp');
+}
+
+/** "Tocaste Sib"; when the name is right but the octave is not (exact-octave levels) it says so: "Tocaste Sol3: pide la octava 2". */
+export function heardMessage(view: AskView, midi: number): string {
+  const name = heardName(midi, view.flat);
+  if (view.octave !== null && ((midi % 12) + 12) % 12 === view.pc) return `Tocaste ${name}${octaveOf(midi)}: pide la octava ${view.octave}`;
+  return `Tocaste ${name}`;
 }
 
 /** Every MIDI note of the level's neck that answers a target (lowest first): its pitch, or each octave of its name. */
