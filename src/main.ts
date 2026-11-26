@@ -31,6 +31,8 @@ import { CartografoScene } from './scenes/cartografo';
 import { CodigoScene } from './scenes/codigo';
 import { DianaScene } from './scenes/diana';
 import { CoheteScene } from './scenes/cohete';
+import { EcoScene } from './scenes/eco';
+import { ContrasenaScene } from './scenes/contrasena';
 
 installHooks();
-createGame(document.getElementById('app')!, [BootScene, PickerScene, HubScene, SoonScene, TunerScene, ModeChoiceScene, LevelSelectScene, PulsoScene, SaltoScene, FirefliesScene, NinjaScene, ResultsScene, CalibrationScene, TelarScene, PorteroScene, ClimbScene, TowerScene, ForgeScene, WizardScene, CompasScene, ConciertoScene, CourseScene, FlowScene, PlacementScene, SettingsScene, TurboScene, CartografoScene, CodigoScene, DianaScene, CoheteScene]);
+createGame(document.getElementById('app')!, [BootScene, PickerScene, HubScene, SoonScene, TunerScene, ModeChoiceScene, LevelSelectScene, PulsoScene, SaltoScene, FirefliesScene, NinjaScene, ResultsScene, CalibrationScene, TelarScene, PorteroScene, ClimbScene, TowerScene, ForgeScene, WizardScene, CompasScene, ConciertoScene, CourseScene, FlowScene, PlacementScene, SettingsScene, TurboScene, CartografoScene, CodigoScene, DianaScene, CoheteScene, EcoScene, ContrasenaScene]);

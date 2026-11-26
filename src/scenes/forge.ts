@@ -423,7 +423,7 @@ export class ForgeScene extends Phaser.Scene {
     kb?.on('keydown-H', () => {
       if (over || shown < 0) return;
       const gr = groups[shown];
-      hearChord(groupMidis(gr), isBass ? 0.5 : 0.012, session.input.context);
+      hearChord(groupMidis(gr), isBass ? 0.5 : 0.012, session.input.context, session);
     });
     kb?.on('keydown-ENTER', startMinute);
     kb?.on('keydown-R', () => {

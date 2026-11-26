@@ -448,6 +448,70 @@ export interface PlacementHook {
   lines: string[];
 }
 
+/** Eco (learn, ear) live state for automation. */
+export interface EcoHook {
+  /** 'listen' = the game is playing the phrase (nothing is judged), 'repeat' = the player's turn, 'done' = every phrase repeated. */
+  phase: 'listen' | 'repeat' | 'done';
+  phrase: number;
+  phrases: number;
+  /** Notes of the phrase on screen (MIDI), the note waiting (index in the phrase, -1 when none) and how many are done. */
+  midis: number[];
+  note: number;
+  done: number;
+  /** Input time (context seconds) at which the game stops sounding and the player may play; the input clock now. */
+  listenUntil: number;
+  now: number;
+  /** Attacks the session ignored because the game itself was sounding. */
+  ignored: number;
+  /** The last wrong note (MIDI, -1 none) and the index in the phrase the game marked as wrong (-1 none). */
+  wrongMidi: number;
+  wrongNote: number;
+  /** Notes of the next replay (index in the phrase it starts from, -1 when none is pending) and replays so far (H and automatic). */
+  replayFrom: number;
+  replays: number;
+  /** 'zone' | 'first' | 'none': the hint of the level, and whether the board is on screen. */
+  hint: string;
+  hintBoard: boolean;
+  over: boolean;
+}
+
+/** Contraseña (arcade, ear) live state for automation. */
+export interface ContrasenaHook {
+  /** 'listen' = the guardian is playing, 'turn' = the player answers, 'open' / 'locked' = the door just opened / jammed, 'floor' = banner between floors. */
+  phase: 'listen' | 'turn' | 'open' | 'locked' | 'floor';
+  floor: number;
+  floors: number;
+  door: number;
+  doors: number;
+  doorNo: number;
+  /** The door is the greater guardian of its floor (one note more). */
+  boss: boolean;
+  attempt: number;
+  restarts: number;
+  hearts: number;
+  score: number;
+  combo: number;
+  bestCombo: number;
+  multiplier: number;
+  /** Notes of this door's phrase (MIDI) and how many the player has opened so far. */
+  midis: number[];
+  note: number;
+  /** Phrase length, seconds per note and tempo scale now (the pace the run adapts). */
+  notes: number;
+  secondsPerNote: number;
+  tempoScale: number;
+  /** Seconds the player has to answer and what is left of it (null while the guardian plays). */
+  limit: number;
+  remaining: number | null;
+  listenUntil: number;
+  now: number;
+  ignored: number;
+  wrongs: number;
+  replaysLeft: number;
+  banner: string;
+  over: boolean;
+}
+
 /** Profile access for automation: read, replace or clear the progress blob of the current instrument. */
 export interface ProgressHook {
   get(): Promise<unknown>;
@@ -506,6 +570,9 @@ export interface MetalforgeHooks {
   /** Diana (learn) and Cohete (arcade) live state, or null outside them. */
   diana: DianaHook | null;
   cohete: CoheteHook | null;
+  /** Eco (learn) and Contraseña (arcade) live state, or null outside them. */
+  eco: EcoHook | null;
+  contrasena: ContrasenaHook | null;
   /** Course screen / hub, flow, placement and profile access (see the interfaces above). */
   course: CourseHook | null;
   flow: FlowHook | null;
@@ -547,6 +614,8 @@ export const hooks: MetalforgeHooks = {
   concierto: null,
   diana: null,
   cohete: null,
+  eco: null,
+  contrasena: null,
   course: null,
   flow: null,
   placement: null,

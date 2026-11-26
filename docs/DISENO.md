@@ -117,6 +117,7 @@ Reglas que el código hace cumplir (cada una tiene su prueba en `tests/`):
 - **Ritmo.** El primer compás empieza con un ataque en el pulso 0; el tempo cambia por tramos de tres niveles (60/66/72/78), nunca a la vez que una celda nueva.
 - **Acordes de guitarra.** Cada acorde nuevo entra solo (Em y Am, E y A, Re, Sol, Do); en los niveles 1-5 se repite 2-4 veces seguido, así que el cambio no es la dificultad hasta el 6, cuyo par sale de una lista progresiva.
 - **Curso.** Aprender cubre todos los niveles que usan Practicar y el Jefe de su módulo (1..máximo). El sondeo concede solo niveles de Aprender (N-1, o N si es una sonda difícil de 6+ objetivos) y abre su módulo; nunca estrellas de arcade, así que no completa la práctica ni abre el siguiente módulo.
+- **Oído.** Las frases salen de la escala del nivel (pentatónica menor de La hasta el 7, Do mayor en 8-10), sin repetir una nota seguida y sin frase igual a la anterior; el nivel 1 son dos notas con la tónica, 2-3 grado conjunto, 4 terceras, 5 quinta y octava, 6 ritmo, 7 dos octavas, 8 la mayor, 9 frases de 6 notas (5 en bajo), 10 tempo de 96 bpm. La pista se apaga con el nivel (zona y primera nota, solo la primera, nada). Nada se juzga mientras el juego toca (más 300 ms de cola).
 - **Un nivel, una dificultad.** El nivel 10 de escalas solo añade el reloj; el de ritmo no cambia de tempo con la celda.
 
 ## Límites de la detección

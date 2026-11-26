@@ -6,6 +6,7 @@ import { generate, levelLabel, scalesZone } from '../exercises';
 import { makeFakeControl } from '../game/fakePlayer';
 import { directionHint, playedOnBoard, rowY, slotX } from '../game/frets/board';
 import { hearNote } from '../game/hearNote';
+import { gateSound } from '../game/listenGate';
 import { FakeInput } from '../game/input';
 import { GAMES } from '../game/registry';
 import { beginGame, showResults, trackEnergy } from '../game/scene';
@@ -145,14 +146,15 @@ export class ClimbScene extends Phaser.Scene {
       if (phase !== 'run' || done >= total) return;
       const i = timed ? exercise.targets.findIndex((_, k) => !marks.has(k)) : done;
       if (i < 0) return;
-      hearNote(targetPos(i).midi, session.input.context);
+      hearNote(targetPos(i).midi, session.input.context, session);
       showName = true;
     });
     kb?.on('keydown-S', () => {
       if (phase === 'run' && !timed && done < total) session.skipCurrent();
     });
     kb?.on('keydown-E', () => {
-      playRun(midis, session.input.context, RUN_GAP_MS / 1000);
+      const sound = playRun(midis, session.input.context, RUN_GAP_MS / 1000);
+      gateSound(session, sound.duration);
       runStart = this.time.now;
     });
     kb?.on('keydown-M', () => {

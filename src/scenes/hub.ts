@@ -17,7 +17,8 @@ import { clearFlow, startDailyReview } from './courseNav';
 import { fit } from './flow';
 import { HUB_GAMES, SHORT_LABEL, type HubGame } from './hubData';
 
-const PITCH = 42;
+/** Distance between cabinets: 42 px, closer when there are so many that the row would not fit the screen. */
+const PITCH = Math.min(42, Math.floor((W - CABINET_W - 8) / Math.max(1, HUB_GAMES.length - 1)));
 const CAB_TOP = 44;
 const FLOOR_Y = CAB_TOP + CABINET_H;
 const PANEL_Y = 120;

@@ -268,3 +268,6 @@ Object.assign(SPRITES, STRUMMING_SPRITES);
 // Diana and Cohete (techniques skill).
 import { TECHNIQUES_SPRITES } from './sprites-techniques';
 Object.assign(SPRITES, TECHNIQUES_SPRITES);
+// Eco and Contraseña (ear skill).
+import { EAR_SPRITES } from './sprites-ear';
+Object.assign(SPRITES, EAR_SPRITES);

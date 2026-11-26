@@ -48,6 +48,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   bueno, saltar; ligados con púa; bends a medias y 20 cents bajos; bend y suelta) y Cohete (partida perfecta por sus tres tramos con una puerta
   sucia y un choque, en silencio → reinicio más lento → resultados, nivel 10 a tempo) con la entrada falsa (`fake.technique({ mistake })`); sale con
   código 1 si algo falla; capturas `test-results/techniques-*`
+- `node scripts/ear-fake.cjs [url] [guitar|bass4|bass5] [eco|contrasena|all]` — juega Eco y Contraseña con la entrada falsa: Eco (la frase suena y no se juzga lo que
+  toques mientras tanto ni en el margen de cola, nota equivocada marcada y frase repetida desde ella, tecla H, ronda perfecta, pistas de los niveles 4 y 7) y
+  Contraseña (el guardián habla y no cuenta lo que toques, puerta limpia, con tropiezo, con ayuda (H), tres errores atascan, partida perfecta de 9 puertas con
+  frases que se alargan, en silencio → reinicio más lento → resultados); sale con código 1 si algo falla; capturas `test-results/ear-*`
 - `node scripts/keys-rapid.cjs [url]` — ráfagas de teclas sin pausa en el salón y el selector de nivel: cada pulsación
   debe contar exactamente una vez
 - `npx tsx scripts/make-calibration-wav.ts <wav> [lagMs]` y `node scripts/calibrate.cjs <wav> [url] [etiqueta]` — WAV de
@@ -59,7 +63,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   manual y borrado) y `placement` (sondeo bien jugado); sale con código 1 si algo falla; capturas `test-results/curso-*`. Usa
   `scripts/course-lib.cjs` (`autoplay` juega Pulso, Salto, Luciérnagas y Ninja con la entrada falsa)
 - Los demás scripts de navegador añaden `?curso=abierto` a la URL: abre todos los módulos y no ofrece el sondeo (si no, el salón nuevo
-  tiene las máquinas apagadas)
+  tiene las máquinas apagadas); también enciende las máquinas que ningún módulo del curso reclama (la de oído mientras no esté en `src/course/data.ts`)
 - `npm run build` — comprobación de tipos y compilación
 
 ## Arquitectura
@@ -93,6 +97,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `calibration`, `audio`, `forge`, `wizard`, `cartografo`, `codigo`, para automatizar).
   `calibration`, `audio`, `forge`, `wizard`, `compas`, `concierto`, para automatizar).
   `calibration`, `audio`, `forge`, `wizard`, `diana`, `cohete`, para automatizar).
+  `calibration`, `audio`, `forge`, `wizard`, `eco`, `contrasena`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
   de la lista de `hubData.ts`), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
@@ -103,6 +108,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `fireflies`/`ninja` (trastes; `fretsDraw.ts` dibuja el mástil de ambos), `telar`/`portero` (cuerdas; `stringsView.ts`
   son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo) y `compas`/`concierto` (rasgueo; `strummingDraw.ts`: `StrokeLane` = el patrón como carril de flechas hacia la línea de golpeo, flechas guía y tablatura de bajo). Una escena nueva se registra en `main.ts`.
   son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo) y `diana`/`cohete` (técnicas: la curva de tu tono contra la línea a alcanzar / la nave de la cueva). Una escena nueva se registra en `main.ts`.
+  son ayudas de dibujo de ambos) y `climb`/`tower` (escalas; `scalesDraw.ts`) y `forge`/`wizard` (acordes; `chordsDraw.ts` dibuja la caja de acorde, la runa y el mástil de bajo) y `eco`/`contrasena` (oído; `earDraw.ts` dibuja el mástil pequeño de la pista). Una escena nueva se registra en `main.ts`.
 - `src/profile/` — perfil en IndexedDB tras la interfaz `KeyValueStorage` (`store.ts`; `idb.ts` real, `memory.ts`
   falsa para pruebas): instrumento, ajustes y un blob de progreso opaco por instrumento.
 - `src/ui/` — `palette.ts` es la única fuente de colores (claves + `paletteInt`); `style.css` centra el lienzo.
@@ -120,6 +126,11 @@ de construcción y sus prompts en `docs/FASES.md`.
   8 bemoles; 9 octava exacta; 10 a tempo): preguntar «Sol en la cuerda La» es un objetivo `note` con el tono exacto (`pos` solo lo usa la interfaz: vale
   cualquier posición que suene igual), sin cuerda es `pitchClass`, con octava exacta es `note` sin `pos`. Lo que se pide está en el `itemId`
   (`fretboard:<letra>@s<cuerda>|any|o<octava>`; `fretboardAsk` lo lee). Sostenido y bemol del mismo tono son dos nombres (`C#` y `Db`) y los dos valen el mismo tono.
+- Oído (`src/exercises/ear.ts`): frases cortas dentro de una escala (`SCALES` de `scales.ts`: pentatónica menor de La en los niveles 1-7, Do mayor en 8-10), en registro grave
+  (el bajo una octava por debajo) y sin repetir una nota seguida. Ejercicio SIN reloj: cada objetivo es una `note` con `phrase` (ordinal de su frase) y `beats` (cuánto la mantiene el
+  juego al tocarla); `bpm` es el tempo de la reproducción, nada se juzga contra él. `generateEar({..., notes, phrases})` fija la longitud y el número de frases (Contraseña pide una
+  frase de la longitud que quiere); `earPhrases` las agrupa; `earZone`, `earHint` (zone/first/none), `earNotes`, `earBpm` y `earRhythm` dan lo que cada nivel enseña. Bajo: una nota menos en las
+  frases largas y tempo /1,2. Pista: niveles 1-3 la primera nota y la zona del mástil, 4-5 solo la primera, desde el 6 nada.
 - `src/scoring/` — `Judge`: consume `DetectorEvent` y un `Exercise` y da un `TargetResult` por objetivo (con
   ventanas acierto/pronto/tarde, más anchas en bajo, recortadas por ejercicio a 0,3 y 0,6 veces el hueco mínimo entre notas, con suelo 0,04 s: `clampWindows`). Los acordes pasan por `ChordVerifier`: con `spectralChords` el Judge
   espera el evento `strum` y `spectralChordVerifier` lo lee (todas las notas del acorde presentes y ninguna contradictoria;
@@ -174,6 +185,13 @@ de construcción y sus prompts en `docs/FASES.md`.
   más lento al vaciarse la sala, 3 canciones) y `pace.ts` (tempo adaptativo de `salto/pace.ts`). El `Judge` acepta ejercicios MIXTOS (`chord` + `attack`): las cuerdas
   de un rasgueo no cuentan como ataques nuevos, el `strum` solo comprueba los `chord` y `currentChordIndex` (también en `GameSession`) dice qué acorde vigila el detector.
   Sprites en `src/art/sprites-strumming.ts`.
+  `listenGate.ts` (`ListenGate`, `gateSound`): lo que el propio juego hace sonar (una frase, las teclas H de «oír la nota»/«oír el acorde», «oír la escala») sale por los altavoces y el micrófono
+  puede oírlo, así que `GameSession.gate` descarta antes del Judge, de los gráficos y de los parásitos todo evento cuyo `time` caiga entre el inicio del sonido y su final + latencia de salida + 300 ms
+  de cola; `hearNote`/`hearChord` reciben la sesión y cierran la puerta solos. `ear/phrase.ts`: `phraseTiming` (puro), `renderPhrase` y `playPhrase` (toca con el sintetizador y cierra la puerta;
+  `opensAt` es cuándo empieza el turno del jugador). Eco (`scenes/eco.ts`, aprender): la medusa toca la frase, tú la repites; nota equivocada = se marca cuál y la frase suena desde ella; H la repite entera;
+  todo el tiempo es el de `session.input.now()` (virtual con la entrada falsa). `contrasena/` (Contraseña, arcade): `state.ts` (`ContrasenaRun`: 3 pisos x 3 puertas, la última de cada piso lleva una nota más;
+  limpia 100, con ayuda 70, con tropiezos 40, atascada = corazón; combo; `failFloor` repite el piso más lento y corto) y `pace.ts` (segundos por nota, longitud de la frase +1 tras dos limpias / -1 tras fallo,
+  escala de tempo del guardián); cada puerta es una sesión (`spawn`) de una sola frase y el tiempo corre solo mientras el guardián calla. Sprites en `src/art/sprites-ear.ts`.
 - `tests/helpers/robot.ts` — jugador robot: sintetiza el ejercicio con errores inyectables (`wrongRate`, `wrongChordRate` = acorde vecino
   equivocado, `otherOctaveRate` = nombre en otra octava), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
 - `src/game/cohete/` y `src/game/techniques/` — Cohete: `state.ts` (`CoheteRun`: puertas, corazones, racha, tramos, reinicio más lento; una puerta limpia vale hasta 1,25x por

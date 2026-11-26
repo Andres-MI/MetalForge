@@ -23,8 +23,8 @@ import { INSTRUMENTS, midiAt, type FretPos, type Instrument, type InstrumentId }
 import type { Exercise, Target } from '../model/exercise';
 import { clampLevel, exerciseId, makeRng, pickInt, type GenerateOptions } from './common';
 
-type ScaleId = 'pent-min' | 'major';
-interface ScaleDef {
+export type ScaleId = 'pent-min' | 'major';
+export interface ScaleDef {
   id: ScaleId;
   rootPc: number;
   intervals: number[];
@@ -32,7 +32,7 @@ interface ScaleDef {
   windows: [number, number][];
 }
 
-const SCALES: Record<ScaleId, ScaleDef> = {
+export const SCALES: Record<ScaleId, ScaleDef> = {
   'pent-min': {
     id: 'pent-min',
     rootPc: 9,

@@ -18,6 +18,8 @@ export const GAMES: Record<string, GameDef> = {
   concierto: { id: 'concierto', title: 'Concierto', skill: 'strumming', mode: 'practice', scene: 'concierto', accent: 'magenta', length: 4, cabinet: 'strum' },
   diana: { id: 'diana', title: 'Diana', skill: 'techniques', mode: 'learn', scene: 'diana', accent: 'magenta', length: 6, cabinet: 'techniques' },
   cohete: { id: 'cohete', title: 'Cohete', skill: 'techniques', mode: 'practice', scene: 'cohete', accent: 'magenta', length: 6, cabinet: 'techniques' },
+  eco: { id: 'eco', title: 'Eco', skill: 'ear', mode: 'learn', scene: 'eco', accent: 'magenta', length: 12, cabinet: 'ear' },
+  contrasena: { id: 'contrasena', title: 'Contraseña', skill: 'ear', mode: 'practice', scene: 'contrasena', accent: 'magenta', length: 4, cabinet: 'ear' },
 };
 
 /** The game of a cabinet for a mode, if any. */

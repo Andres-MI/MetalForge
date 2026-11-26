@@ -10,7 +10,7 @@ const levels = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
 const sig = (e: Exercise) => JSON.stringify(e.targets) + e.bpm;
 
 describe('generators', () => {
-  for (const skill of FIRST_BATCH) {
+  for (const skill of [...FIRST_BATCH, 'ear' as SkillId]) {
     for (const instrument of INSTS) {
       it(`${skill}/${instrument}: deterministic, every level differs from the previous, well formed`, () => {
         for (const seed of SEEDS) {
@@ -36,14 +36,14 @@ describe('generators', () => {
   }
 
   it('different seeds give different exercises', () => {
-    for (const skill of FIRST_BATCH) {
+    for (const skill of [...FIRST_BATCH, 'ear' as SkillId]) {
       const set = new Set(SEEDS.map((seed) => sig(generate(skill, { instrument: 'guitar', level: 7, seed }))));
       expect(set.size, skill).toBeGreaterThan(1);
     }
   });
 
   it('refuses skills without generator', () => {
-    expect(() => generate('ear', { instrument: 'guitar', level: 1, seed: 1 })).toThrow();
+    expect(() => generate('unknown' as SkillId, { instrument: 'guitar', level: 1, seed: 1 })).toThrow();
   });
 });
 
@@ -82,7 +82,7 @@ describe('pitch rule: the detector hears pitch, not string', () => {
     });
 
     it(`${instrument}: any two different itemIds of an exercise ask for different pitches`, () => {
-      for (const skill of ['frets', 'strings', 'scales'] as SkillId[]) {
+      for (const skill of ['frets', 'strings', 'scales', 'ear'] as SkillId[]) {
         for (const level of levels) {
           for (const seed of SEEDS) {
             const ex = generate(skill, { instrument, level, seed, length: 24 });
