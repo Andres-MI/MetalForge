@@ -108,6 +108,8 @@ async function escalada(browser, out) {
         check(l.listening, 'escalada: E does not start the scale playback');
         await shot(page, 'c2-escucha');
         await frames(page, 1800);
+        // H and E make the game sound: the session ignores the microphone meanwhile (listenGate.ts); let the virtual time pass it.
+        await ev(page, () => window.__metalforge.fake.advance(12));
       }
       if (i === Math.floor(c0.total / 2)) {
         await frames(page, 300);

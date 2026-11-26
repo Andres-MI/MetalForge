@@ -85,6 +85,8 @@ const results = (page) => ev(page, () => window.__metalforge.results);
         await page.keyboard.press('h');
         await frames(page, 200);
         await shot(page, 'l1b-mostrar');
+        // The game's own sound closes the session's listening gate (src/game/listenGate.ts): let the virtual time pass it before playing.
+        await ev(page, () => window.__metalforge.fake.advance(1.6));
       }
       await pluck(page, f.midi);
     }

@@ -93,6 +93,25 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Probar: `fake.strum({ mutedStrings, foreign, level })` (guitarra) y `fake.pluckNote` (bajo); `fake.candidates()` da las notas que el detector vigila.
   Ver `scripts/chords-fake.cjs`.
 
+## Oído (ejemplo: Eco y Contraseña)
+
+- El ejercicio (`generate('ear', ...)`) son frases de notas SIN reloj: `earPhrases(exercise)` las separa y cada nota lleva `beats` (duración al tocarla) y el ejercicio `bpm` (tempo de la reproducción).
+  El `Judge` es el de siempre en modo sin reloj (`wrongAttempt` en cada nota equivocada, el objetivo espera). Antes de `beginGame` hay que silenciar el metrónomo (`session.metronome.setMuted(true)`:
+  el ejercicio lleva `bpm`).
+- `playPhrase(session, notas, bpm, session.input.context)` toca la frase con el sintetizador Y cierra la puerta de escucha de la sesión (ver abajo); el turno del jugador empieza cuando `session.input.now() >= opensAt`.
+  Con la entrada falsa no hay `context` y no suena nada, pero la puerta se cierra igual (en tiempo virtual): el navegador lo prueba con `fake.advance`.
+- Eco encadena varias frases en UNA sesión (la repetición de una frase es la secuencia de objetivos de esa frase); Contraseña usa una sesión por puerta (`release()` + `spawn(generateEar({ notes, phrases: 1 }))` desde
+  el bucle de la escena) y abandona la puerta atascada con `skipCurrent()` hasta que `finished` la da por perdida (cuenta como fallo en el repaso). Reglas arcade puras en `src/game/contrasena/` y `tests/contrasena.test.ts`.
+- Probar: `fake.pluck(midi)` + `fake.advance(s)`; `__metalforge.eco` y `__metalforge.contrasena` dan fase (`listen`/`repeat`|`turn`...), `listenUntil` (cuándo se abre la puerta), `ignored` (ataques descartados por la puerta) y,
+  en Contraseña, ritmo adaptativo, tiempo restante y cartel. Ver `scripts/ear-fake.cjs`.
+
+## Puerta de escucha (el juego no se oye a sí mismo)
+
+Todo sonido que el JUEGO hace salir por los altavoces (frases de Eco y Contraseña, tecla H en Luciérnagas, Escalada, Torre y Forja, «oír la escala») puede volver por el micrófono. `GameSession.gate` (`src/game/listenGate.ts`)
+descarta, antes del Judge, de `heard` y de los parásitos, cualquier evento del detector cuyo `time` caiga entre el inicio de ese sonido y su final + la latencia de salida + 300 ms de cola (`LISTEN_TAIL`). Un juego
+que haga sonar algo nuevo solo tiene que llamar a `gateSound(session, segundos)` (o usar `hearNote(midi, ctx, session)` / `hearChord(..., session)` / `playPhrase(session, ...)`, que ya lo hacen). `gate.dropped` cuenta los
+ataques descartados. La música de fondo de la sala de jefe de Torre NO cierra la puerta: ahí se toca por encima.
+
 ## Notas esperadas
 
 `GameSession.start()` llama a `input.setExpected(midis)` con las notas del ejercicio (`note` → su midi, `anyOf` y
