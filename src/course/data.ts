@@ -9,10 +9,19 @@
  * Coverage rule: a module's learn step covers every level its practice step and its boss use (levels 1..the highest),
  * so the arcade and the boss never ask for something the sober game has not taught (tests/course.test.ts checks it).
  *
- * Guitar order follows the table of the design document: Ritmo, Trastes, Cuerdas, Acordes, Escalas.
+ * Guitar order follows the table of the design document: Ritmo, Trastes, Cuerdas, Acordes, Escalas; the second batch
+ * (phase 9) hangs from the module whose knowledge it uses (see "Orden del curso" in docs/DISENO.md):
+ *  - Notas del mástil (Cartógrafo, Código; module title "Mástil": the course screen has room for 11 characters) after Trastes: it names the cells the player has just learnt to find, and it is
+ *    listed right after Trastes so the recommended next step is the name of what was just played; Cuerdas does not wait for it.
+ *  - Rasgueo (Compás, Concierto) after Acordes: it only strums chords already taught (the level plan reuses the chord shapes).
+ *  - Técnicas (Diana, Cohete) after Escalas: slides, ligados and bends move between notes of a position the player knows.
+ *  - Oído (Eco, Contraseña) after Escalas: its phrases live inside the pentatonic and major scales of Escalada.
+ * `requires` is the one module whose practice must be done; the modules are listed in the recommended order and a module
+ * may be open before the one listed above it (Cuerdas opens with Trastes, Notas del mástil is optional for it).
  * Bass: rhythm is the bassist's job, so its bar is higher (level 4) and it comes first; Escalas come BEFORE
  * Acordes because root, fifth and octave (what Forja and Hechicero ask on bass) are degrees 1-5-8 of a scale
- * the player already knows by then.
+ * the player already knows by then. Rasgueo on bass (a bass line over a kick) follows Acordes like on guitar.
+ * Placement probes (PLACEMENT_PROBES) stay on the first five skills: see UNPROBED_SKILLS.
  */
 import { GAMES } from '../game/registry';
 import type { InstrumentId } from '../model/instrument';
@@ -105,15 +114,37 @@ const SCALES = (requires: string[]): ModuleSpec => ({
   learn: 'climb', arcade: 'tower', practiceLevel: 3, bossTitle: 'EL GUARDIÁN DE LA TORRE', bossLevels: [4, 4, 5], requires,
 });
 
+const FRETBOARD = (requires: string[]): ModuleSpec => ({
+  id: 'fretboard', title: 'Mástil', skill: 'fretboard', cabinet: 'fretboard', accent: 'sky', blurb: 'Qué nota suena en cada cuerda y cada traste.',
+  learn: 'cartografo', arcade: 'codigo', practiceLevel: 3, bossTitle: 'EL CARTÓGRAFO FANTASMA', bossLevels: [4, 5, 5], requires,
+});
+const STRUMMING = (requires: string[], bass: boolean): ModuleSpec => ({
+  id: 'strumming', title: 'Rasgueo', skill: 'strumming', cabinet: 'strum', accent: 'coral',
+  blurb: bass ? 'Una línea de bajo sobre el bombo, golpe a golpe.' : 'Rasguear acordes con un patrón, a tiempo.',
+  learn: 'compas', arcade: 'concierto', practiceLevel: 3, bossTitle: 'EL ESTADIO LLENO', bossLevels: [4, 4, 5], requires,
+});
+const TECHNIQUES = (requires: string[]): ModuleSpec => ({
+  id: 'techniques', title: 'Técnicas', skill: 'techniques', cabinet: 'techniques', accent: 'gold', blurb: 'Slides, ligados y bends.',
+  learn: 'diana', arcade: 'cohete', practiceLevel: 3, bossTitle: 'EL COMETA GIGANTE', bossLevels: [4, 5, 5], requires,
+});
+const EAR = (requires: string[]): ModuleSpec => ({
+  id: 'ear', title: 'Oído', skill: 'ear', cabinet: 'ear', accent: 'mint', blurb: 'Escuchar una frase y repetirla.',
+  learn: 'eco', arcade: 'contrasena', practiceLevel: 3, bossTitle: 'EL GUARDIÁN DE LAS PUERTAS', bossLevels: [4, 5, 5], requires,
+});
+
 export const GUITAR_COURSE: Course = {
   family: 'guitar',
   modules: [
     PREP,
     build(RHYTHM(3)),
     build(FRETS(['rhythm'])),
+    build(FRETBOARD(['frets'])),
     build(STRINGS(['frets'])),
     build(CHORDS(['strings'], false)),
+    build(STRUMMING(['chords'], false)),
     build(SCALES(['chords'])),
+    build(TECHNIQUES(['scales'])),
+    build(EAR(['scales'])),
   ],
 };
 
@@ -123,9 +154,13 @@ export const BASS_COURSE: Course = {
     PREP,
     build(RHYTHM(4)),
     build(FRETS(['rhythm'])),
+    build(FRETBOARD(['frets'])),
     build(STRINGS(['frets'])),
     build(SCALES(['strings'])),
     build(CHORDS(['scales'], true)),
+    build(STRUMMING(['chords'], true)),
+    build(TECHNIQUES(['scales'])),
+    build(EAR(['scales'])),
   ],
 };
 
@@ -155,6 +190,15 @@ export function moduleOfGame(course: Course, gameId: string): CourseModule | und
  * whole run up and back down. The harder probe is only offered when the easy one went well. Tuning and calibration come
  * before them (the scene asks for them), not as probes.
  */
+/**
+ * Skills of the course the placement test does NOT probe, and why: Rasgueo and Técnicas need a verification (a chord, a
+ * pitch curve) that a neutral text screen cannot show or time well in thirty seconds, Oído needs the game to play a phrase
+ * and Notas del mástil is a map to be learnt, not a level to measure. They open by playing (the practice step of the module
+ * they hang from), by hand from the settings, or because the profile already shows play in them. Since the test only writes
+ * the skills it probes, it can never open them by mistake (tests/course.test.ts).
+ */
+export const UNPROBED_SKILLS: NonNullable<CourseModule['skill']>[] = ['fretboard', 'strumming', 'techniques', 'ear'];
+
 export const PLACEMENT_PROBES: PlacementProbe[][] = [
   [{ skill: 'frets', level: 2, length: 5 }, { skill: 'frets', level: 5, length: 5 }],
   [{ skill: 'strings', level: 2, length: 5 }, { skill: 'strings', level: 5, length: 5 }],

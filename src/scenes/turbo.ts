@@ -6,6 +6,7 @@ import { highestCleared } from '../course/progress';
 import { load } from '../course/service';
 import { addBackground, enterScene, H, profileStore, W } from '../engine/kit';
 import { hooks } from '../engine/hooks';
+import { scrollTop, windowLabel } from '../engine/listWindow';
 import { MAX_LEVEL } from '../exercises';
 import { GAMES } from '../game/registry';
 import { panel } from '../game/ui';
@@ -22,12 +23,17 @@ interface Row {
 }
 
 const ROW_Y = 45;
-const ROW_H = 18;
+const ROW_H = 16;
+/** Arcades shown at once: nine rows of 16 px do not fit under the title, so the list scrolls (the cursor always stays in view). */
+const VISIBLE_ROWS = 6;
 
 /** Turbo cabinet: pick one of the open arcades, see its record table and start the survival ladder. */
 export class TurboScene extends Phaser.Scene {
   private rows: Row[] = [];
   private index = 0;
+  private top = 0;
+  private list: (Phaser.GameObjects.BitmapText | Phaser.GameObjects.Zone)[] = [];
+  private more!: Phaser.GameObjects.BitmapText;
   private frame!: Phaser.GameObjects.Graphics;
   private table: Phaser.GameObjects.BitmapText[] = [];
   private startText!: Phaser.GameObjects.BitmapText;
@@ -44,6 +50,9 @@ export class TurboScene extends Phaser.Scene {
     this.busy = false;
     this.rows = [];
     this.table = [];
+    this.list = [];
+    this.top = 0;
+    this.index = 0;
     drawText(this, W / 2 + 1, 9, 'TURBO', { scale: 3, color: 'violet', align: 'center' });
     drawText(this, W / 2, 8, 'TURBO', { scale: 3, color: 'amber', align: 'center' });
     drawText(this, W / 2, 31, 'Cada ronda sube un nivel hasta que caigas.', { color: 'foam', align: 'center' });
@@ -60,17 +69,9 @@ export class TurboScene extends Phaser.Scene {
 
   private build(): void {
     this.frame = this.add.graphics();
-    this.rows.forEach((r, i) => {
-      const y = ROW_Y + 8 + i * ROW_H;
-      drawText(this, 14, y + 6, r.title, { scale: 1, color: r.open ? r.accent : 'dim' });
-      drawText(this, 120, y + 6, r.open ? (r.records[0] ? `${r.records[0].score}` : '-') : 'apagado', { color: r.open ? 'foam' : 'dim', align: 'right' });
-      this.add.zone(8, y, 120, ROW_H - 2).setOrigin(0, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        this.select(i);
-        void this.go();
-      });
-    });
     drawText(this, 14, ROW_Y - 2, 'ARCADE', { color: 'dim' });
     drawText(this, 120, ROW_Y - 2, 'MEJOR', { color: 'dim', align: 'right' });
+    this.more = drawText(this, 128, ROW_Y + 8 + VISIBLE_ROWS * ROW_H, '', { color: 'dim', align: 'right' });
     for (let i = 0; i < 6; i++) this.table.push(drawText(this, 150, ROW_Y + 8 + i * 12, '', { color: 'foam' }));
     this.startText = drawText(this, 150, ROW_Y + 90, '', { color: 'cyan' });
     this.status = drawText(this, W / 2, H - 22, '', { color: 'amber', align: 'center' });
@@ -86,6 +87,25 @@ export class TurboScene extends Phaser.Scene {
     this.select(Math.max(0, this.rows.findIndex((r) => r.open)));
   }
 
+  /** The visible window of the list: one row per arcade from `top`, with its click zone. Redrawn whenever the window moves. */
+  private drawRows(): void {
+    this.list.forEach((o) => o.destroy());
+    this.list = [];
+    const last = Math.min(this.rows.length, this.top + VISIBLE_ROWS);
+    for (let i = this.top; i < last; i++) {
+      const r = this.rows[i];
+      const y = ROW_Y + 8 + (i - this.top) * ROW_H;
+      this.list.push(drawText(this, 14, y + 5, r.title, { scale: 1, color: r.open ? r.accent : 'dim' }));
+      this.list.push(drawText(this, 120, y + 5, r.open ? (r.records[0] ? `${r.records[0].score}` : '-') : 'apagado', { color: r.open ? 'foam' : 'dim', align: 'right' }));
+      this.list.push(this.add.zone(8, y, 120, ROW_H - 2).setOrigin(0, 0).setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        this.select(i);
+        void this.go();
+      }));
+    }
+    // Where the window is: "↑ 1-6/9 ↓" with an arrow only on the side that has more arcades.
+    placeText(this.more, 128, ROW_Y + 8 + VISIBLE_ROWS * ROW_H, windowLabel(this.top, this.rows.length, VISIBLE_ROWS), { color: 'dim', align: 'right' });
+  }
+
   private level(d: number): void {
     const r = this.rows[this.index];
     r.start = Math.max(1, Math.min(MAX_LEVEL, r.start + d));
@@ -96,8 +116,13 @@ export class TurboScene extends Phaser.Scene {
     this.index = i;
     const r = this.rows[i];
     hooks.selected = r.gameId;
+    const top = scrollTop(this.top, i, this.rows.length, VISIBLE_ROWS);
+    if (top !== this.top || this.list.length === 0) {
+      this.top = top;
+      this.drawRows();
+    }
     this.frame.clear();
-    panel(this.frame, 8, ROW_Y + 8 + i * ROW_H, 120, ROW_H - 2, r.open ? r.accent : 'dim', 'deep', 0.9);
+    panel(this.frame, 8, ROW_Y + 8 + (i - this.top) * ROW_H, 120, ROW_H - 2, r.open ? r.accent : 'dim', 'deep', 0.9);
     panel(this.frame, 144, ROW_Y, W - 152, 108, 'water', 'abyss', 0.8);
     this.table.forEach((t, k) => {
       if (k === 0) return placeText(t, 150, ROW_Y + 6, `RÉCORDS DE ${r.title.toUpperCase()}`, { color: r.accent });

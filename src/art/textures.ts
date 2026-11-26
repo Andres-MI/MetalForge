@@ -7,7 +7,7 @@ import type { PaletteKey } from '../ui/palette';
 
 export const FONT_KEY = 'mf';
 /** Accent colours cabinets and icons are generated in. */
-export const ACCENTS: PaletteKey[] = ['cyan', 'magenta', 'violet', 'lime', 'amber', 'blue'];
+export const ACCENTS: PaletteKey[] = ['cyan', 'magenta', 'violet', 'lime', 'amber', 'blue', 'coral', 'gold', 'mint', 'sky'];
 
 export function cabinetKey(accent: PaletteKey | 'locked'): string {
   return `cab:${accent}`;

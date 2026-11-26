@@ -23,6 +23,37 @@ lo que ya dominas, y cualquier módulo se puede abrir a mano desde ajustes.
 **Instrumentos:** guitarra, bajo de 4 y bajo de 5. Se elige al crear el perfil y cada uno tiene su
 progreso.
 
+### Orden del curso
+
+Nueve módulos con habilidad (más Preparación). Se listan en el orden recomendado; «Abre con» es el módulo cuya práctica (nivel 3, dos estrellas; en el bajo, Ritmo
+pide el nivel 4) abre cada uno, y no tiene por qué ser el de la fila de arriba.
+
+| # | Guitarra | Abre con | Bajo | Abre con |
+|---|---|---|---|---|
+| 1 | Ritmo | (inicio) | Ritmo | (inicio) |
+| 2 | Trastes | Ritmo | Trastes | Ritmo |
+| 3 | Mástil (Cartógrafo / Código) | Trastes | Mástil | Trastes |
+| 4 | Cuerdas | Trastes | Cuerdas | Trastes |
+| 5 | Acordes | Cuerdas | Escalas | Cuerdas |
+| 6 | Rasgueo (Compás / Concierto) | Acordes | Acordes (raíz-quinta-octava) | Escalas |
+| 7 | Escalas | Acordes | Rasgueo | Acordes |
+| 8 | Técnicas (Diana / Cohete) | Escalas | Técnicas | Escalas |
+| 9 | Oído (Eco / Contraseña) | Escalas | Oído | Escalas |
+
+Por qué así:
+
+- **Mástil tras Trastes.** Ponerle nombre a lo que se acaba de aprender a encontrar (Luciérnagas pide el traste, Cartógrafo la nota). Va justo después de Trastes para que el
+  «siguiente paso» recomendado sea ese, pero Cuerdas no espera por él: se abre con Trastes. Son los dos primeros pasos de la teoría del mástil sin necesidad de acordes ni escalas.
+- **Rasgueo tras Acordes.** Compás y Concierto solo rasguean acordes ya enseñados (el plan de niveles reutiliza las formas de Forja) y reutilizan la verificación espectral de Forja.
+  En el bajo es una línea de raíz-quinta-octava sobre un bombo: necesita Acordes del bajo, que a su vez va después de Escalas.
+- **Técnicas tras Escalas.** Los slides, ligados y bends se mueven entre notas de una posición que ya se conoce; Diana y Cohete son las únicas mecánicas de este módulo y no enseñan
+  posiciones. Es el penúltimo módulo porque la detección de técnicas es la menos fiable con instrumento real (ver «Límites de la detección»).
+- **Oído tras Escalas.** Las frases viven dentro de las escalas de Escalada (pentatónica menor de La y Do mayor). Va el último: pide escuchar sin ver nada (la pista desaparece con el nivel).
+- **Sin sondeo.** El sondeo de cinco minutos sigue probando solo Trastes, Cuerdas, Acordes, Escalas y Ritmo. Mástil es un mapa que se aprende, Rasgueo y Técnicas necesitan una verificación
+  que una pantalla neutra no enseña ni mide bien en 30 s, y Oído necesita que el juego toque la frase. Se abren jugando, a mano en ajustes o por haber jugado ya esa habilidad. Un sondeo perfecto no las abre nunca.
+- **Aprender cubre 1..máx(práctica, jefe).** Práctica en el nivel 3 y jefes `[4, 5, 5]` (Rasgueo `[4, 4, 5]`, como Acordes), así que Aprender de las cuatro parejas nuevas cubre los niveles 1-5. Ningún jefe pide algo no enseñado.
+- **Acentos.** Cada máquina tiene su color (cian, lima, azul, ámbar, violeta, cielo, coral, dorado, menta; magenta es del afinador). Cuatro colores nuevos en la paleta para no repetir; solo Turbo repite el ámbar de Forja.
+
 ## Juegos
 
 | Habilidad | Aprender | Practicar (arcade) | Tanda |
@@ -99,7 +130,7 @@ el nivel 9 usa semicorcheas sueltas (en la «e» y la «a» del pulso, nunca dos
 - Píxel de baja resolución escalado en limpio; sprites pequeños con pocos fotogramas, generados
   desde matrices en código y sustituibles.
 - Paleta de acuario nocturno (`src/ui/palette.ts`): fondo negro azulado; cian, magenta y violeta como
-  luces; verde lima para avisos. Un color fijo por cuerda en todos los juegos.
+  luces; verde lima para avisos; coral, dorado, menta y cielo como acentos extra de la segunda tanda de máquinas. Un color fijo por cuerda en todos los juegos.
 - Toque psicodélico en el fondo: resplandor, ciclos de color y una ondulación suave que responde a lo
   que tocas. Objetivos y números de traste nunca se deforman.
 - Menú principal: un salón recreativo a oscuras iluminado como un acuario. Cada juego es una máquina
@@ -116,7 +147,7 @@ Reglas que el código hace cumplir (cada una tiene su prueba en `tests/`):
 - **Rasgueo.** Cada acorde (un segmento: un compás o medio) se comprueba en su primer golpe; el tempo cambia por tramos de tres niveles (60/66/72/78) y los niveles 4, 7 y 10 solo recombinan celdas, añaden acordes o alargan la progresión, sin celda rítmica nueva.
 - **Ritmo.** El primer compás empieza con un ataque en el pulso 0; el tempo cambia por tramos de tres niveles (60/66/72/78), nunca a la vez que una celda nueva.
 - **Acordes de guitarra.** Cada acorde nuevo entra solo (Em y Am, E y A, Re, Sol, Do); en los niveles 1-5 se repite 2-4 veces seguido, así que el cambio no es la dificultad hasta el 6, cuyo par sale de una lista progresiva.
-- **Curso.** Aprender cubre todos los niveles que usan Practicar y el Jefe de su módulo (1..máximo). El sondeo concede solo niveles de Aprender (N-1, o N si es una sonda difícil de 6+ objetivos) y abre su módulo; nunca estrellas de arcade, así que no completa la práctica ni abre el siguiente módulo.
+- **Curso.** Aprender cubre todos los niveles que usan Practicar y el Jefe de su módulo (1..máximo); lo cumple también cada módulo de la segunda tanda (orden y razones en «Orden del curso»). El sondeo concede solo niveles de Aprender (N-1, o N si es una sonda difícil de 6+ objetivos) y abre su módulo; nunca estrellas de arcade, así que no completa la práctica ni abre el siguiente módulo.
 - **Oído.** Las frases salen de la escala del nivel (pentatónica menor de La hasta el 7, Do mayor en 8-10), sin repetir una nota seguida y sin frase igual a la anterior; el nivel 1 son dos notas con la tónica, 2-3 grado conjunto, 4 terceras, 5 quinta y octava, 6 ritmo, 7 dos octavas, 8 la mayor, 9 frases de 6 notas (5 en bajo), 10 tempo de 96 bpm. La pista se apaga con el nivel (zona y primera nota, solo la primera, nada). Nada se juzga mientras el juego toca (más 300 ms de cola).
 - **Un nivel, una dificultad.** El nivel 10 de escalas solo añade el reloj; el de ritmo no cambia de tempo con la celda.
 

@@ -101,7 +101,7 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Cartógrafo (sin reloj): cada acierto revela casillas en `FretMap`; una nota equivocada solo dice cuál tocaste (`heardMessage`). El nivel 10 sí lleva reloj (una nota cada 4 pulsos).
 - Código (arcade): varios enemigos caen a la vez, pero el Judge sin reloj espera el objetivo del MÁS BAJO; la nota de uno de arriba cuenta como equivocada y la escena avisa.
   El nivel 10 se juega sin reloj (`untimedWave`): la presión ya la pone la caída.
-- Un cartel del salón cuyo juego no está en `course/data.ts` se enciende solo con `?curso=abierto` (así lo usa `scripts/fretboard-fake.cjs`).
+- El cartel del salón se enciende con su módulo de `course/data.ts` (`?curso=abierto` los abre todos, así lo usan los scripts `*-fake.cjs`).
 ## Rasgueo (ejemplo: Compás y Concierto)
 
 - Ejercicio MIXTO: en guitarra el primer golpe de cada acorde es un objetivo `chord` (comprobación espectral) y los demás son `attack` (solo el momento); en bajo todo son
@@ -157,7 +157,8 @@ El curso (`src/course/`, ver CLAUDE.md) encadena juegos EXISTENTES sin que ningu
   mostrar su pantalla. Un juego nuevo solo tiene que acabar con `showResults` / `beginGame` como siempre.
 - Esc en un juego vuelve al salón y el salón borra el flujo.
 - Turbo no toca ningún arcade: cada ronda es el mismo arcade en el nivel siguiente (en el 10 se repite); termina la primera ronda con menos
-  de 2 estrellas y el récord (puntos de todas las rondas, rondas superadas) se guarda en `turbo` del blob.
+  de 2 estrellas y el récord (puntos de todas las rondas, rondas superadas) se guarda en `turbo` del blob. La escena `turbo` lista todo juego
+  `practice` con escena (nueve arcades: enseña seis y desplaza con `engine/listWindow.ts`); un arcade nuevo sale solo, sin tocar nada más que su entrada en `ROUND_SECONDS`.
 - El repaso elige `(nivel, semilla)` de cada ronda con `bestExercise` (genera niveles 1..tope x 16 semillas y se queda con el ejercicio que
   contiene más `itemId` buscados): los generadores no necesitan saber nada de repaso.
 - Los juegos con oferta al terminar (Forja en niveles de cambio, Escalada) esperan una tecla (Enter = ronda extra, R = resultados) también

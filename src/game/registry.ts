@@ -12,14 +12,14 @@ export const GAMES: Record<string, GameDef> = {
   wizard: { id: 'wizard', title: 'Hechicero', skill: 'chords', mode: 'practice', scene: 'wizard', accent: 'amber', length: 5, cabinet: 'forge' },
   climb: { id: 'climb', title: 'Escalada', skill: 'scales', mode: 'learn', scene: 'climb', accent: 'violet', length: 40, cabinet: 'climb' },
   tower: { id: 'tower', title: 'Torre', skill: 'scales', mode: 'practice', scene: 'tower', accent: 'violet', length: 40, cabinet: 'climb' },
-  cartografo: { id: 'cartografo', title: 'Cartógrafo', skill: 'fretboard', mode: 'learn', scene: 'cartografo', accent: 'magenta', length: 12, cabinet: 'fretboard' },
-  codigo: { id: 'codigo', title: 'Código', skill: 'fretboard', mode: 'practice', scene: 'codigo', accent: 'magenta', length: 10, cabinet: 'fretboard' },
-  compas: { id: 'compas', title: 'Compás', skill: 'strumming', mode: 'learn', scene: 'compas', accent: 'magenta', length: 8, cabinet: 'strum' },
-  concierto: { id: 'concierto', title: 'Concierto', skill: 'strumming', mode: 'practice', scene: 'concierto', accent: 'magenta', length: 4, cabinet: 'strum' },
-  diana: { id: 'diana', title: 'Diana', skill: 'techniques', mode: 'learn', scene: 'diana', accent: 'magenta', length: 6, cabinet: 'techniques' },
-  cohete: { id: 'cohete', title: 'Cohete', skill: 'techniques', mode: 'practice', scene: 'cohete', accent: 'magenta', length: 6, cabinet: 'techniques' },
-  eco: { id: 'eco', title: 'Eco', skill: 'ear', mode: 'learn', scene: 'eco', accent: 'magenta', length: 12, cabinet: 'ear' },
-  contrasena: { id: 'contrasena', title: 'Contraseña', skill: 'ear', mode: 'practice', scene: 'contrasena', accent: 'magenta', length: 4, cabinet: 'ear' },
+  cartografo: { id: 'cartografo', title: 'Cartógrafo', skill: 'fretboard', mode: 'learn', scene: 'cartografo', accent: 'sky', length: 12, cabinet: 'fretboard' },
+  codigo: { id: 'codigo', title: 'Código', skill: 'fretboard', mode: 'practice', scene: 'codigo', accent: 'sky', length: 10, cabinet: 'fretboard' },
+  compas: { id: 'compas', title: 'Compás', skill: 'strumming', mode: 'learn', scene: 'compas', accent: 'coral', length: 8, cabinet: 'strum' },
+  concierto: { id: 'concierto', title: 'Concierto', skill: 'strumming', mode: 'practice', scene: 'concierto', accent: 'coral', length: 4, cabinet: 'strum' },
+  diana: { id: 'diana', title: 'Diana', skill: 'techniques', mode: 'learn', scene: 'diana', accent: 'gold', length: 6, cabinet: 'techniques' },
+  cohete: { id: 'cohete', title: 'Cohete', skill: 'techniques', mode: 'practice', scene: 'cohete', accent: 'gold', length: 6, cabinet: 'techniques' },
+  eco: { id: 'eco', title: 'Eco', skill: 'ear', mode: 'learn', scene: 'eco', accent: 'mint', length: 12, cabinet: 'ear' },
+  contrasena: { id: 'contrasena', title: 'Contraseña', skill: 'ear', mode: 'practice', scene: 'contrasena', accent: 'mint', length: 4, cabinet: 'ear' },
 };
 
 /** The game of a cabinet for a mode, if any. */

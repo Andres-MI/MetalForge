@@ -6,6 +6,7 @@ import type { CourseState, ModuleStatus, StepStatus } from '../course/progress';
 import type { BossStep, PlayStep } from '../course/types';
 import { addBackground, enterScene, H, profileStore, W } from '../engine/kit';
 import { hooks } from '../engine/hooks';
+import { scrollTop, windowLabel } from '../engine/listWindow';
 import { GAMES } from '../game/registry';
 import { panel } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
@@ -18,6 +19,8 @@ const NAME_X = 16;
 const STEP_X = 84;
 const STEP_W = 56;
 const STEP_GAP = 2;
+/** Rows of 17 px that fit between the title and the info lines: the list scrolls when there are more modules. */
+const VISIBLE_ROWS = 6;
 
 const CHECK = ['......#', '.....#.', '#...#..', '.#.#...', '..#....'];
 
@@ -26,6 +29,10 @@ export class CourseScene extends Phaser.Scene {
   private state!: CourseState;
   private row = 0;
   private col = 0;
+  private top = 0;
+  private rowsG!: Phaser.GameObjects.Graphics;
+  private rowObjs: Phaser.GameObjects.GameObject[] = [];
+  private more!: Phaser.GameObjects.BitmapText;
   private frame!: Phaser.GameObjects.Graphics;
   private info: Phaser.GameObjects.BitmapText[] = [];
   private busy = false;
@@ -39,6 +46,8 @@ export class CourseScene extends Phaser.Scene {
     addBackground(this);
     this.busy = false;
     this.info = [];
+    this.rowObjs = [];
+    this.top = 0;
     void load(profileStore(this)).then((l) => {
       if (!this.scene.isActive()) return;
       this.state = l.state;
@@ -53,21 +62,8 @@ export class CourseScene extends Phaser.Scene {
     const done = this.state.modules.filter((m) => m.complete).length;
     drawText(this, W - 8, 8, `${done}/${this.state.modules.length} módulos`, { color: 'foam', align: 'right' });
 
-    const g = this.add.graphics();
-    this.state.modules.forEach((ms, r) => {
-      const y = ROW_Y + r * ROW_H;
-      const color: PaletteKey = ms.unlocked ? ms.module.accent : 'dim';
-      if (ms.complete) this.check(g, 6, y + 4, 'lime');
-      else if (!ms.unlocked) this.add.image(6, y + 3, 'lock').setOrigin(0, 0).setAlpha(0.6);
-      drawText(this, NAME_X, y + 4, ms.module.title, { color: ms.unlocked ? color : 'dim' });
-      ms.steps.forEach((st, c) => this.drawStep(g, ms, st, STEP_X + c * (STEP_W + STEP_GAP), y));
-      this.add.zone(0, y, W, ROW_H).setOrigin(0, 0).setInteractive({ useHandCursor: true }).on('pointerdown', (p: Phaser.Input.Pointer) => {
-        this.row = r;
-        this.col = Math.max(0, Math.min(ms.steps.length - 1, Math.floor((p.x - STEP_X) / (STEP_W + STEP_GAP))));
-        this.refresh();
-        this.activate();
-      });
-    });
+    this.rowsG = this.add.graphics();
+    this.more = drawText(this, W - 8, 17, '', { color: 'dim', align: 'right' });
     this.frame = this.add.graphics();
     for (let i = 0; i < 3; i++) this.info.push(drawText(this, 8, 130 + i * 12, '', { color: 'foam' }));
     drawText(this, W / 2, H - 9, '↑↓←→ elegir  Enter jugar  N siguiente  Esc salón', { color: 'dim', align: 'center' });
@@ -88,6 +84,8 @@ export class CourseScene extends Phaser.Scene {
       this.row = Math.max(0, this.state.modules.findIndex((m) => m.module.id === next.moduleId));
       this.col = Math.max(0, this.state.modules[this.row].steps.findIndex((s) => s.id === next.stepId));
     } else this.row = Math.max(1, this.state.modules.length - 1);
+    this.top = scrollTop(0, this.row, this.state.modules.length, VISIBLE_ROWS);
+    this.drawRows();
     this.refresh();
     hooks.course = {
       modules: this.state.modules.map((m) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) })),
@@ -96,6 +94,31 @@ export class CourseScene extends Phaser.Scene {
       lit: [],
       due: [],
     };
+  }
+
+  /** The visible window of modules (one row each, with its steps and click zone), redrawn when the window moves. */
+  private drawRows(): void {
+    this.rowObjs.forEach((o) => o.destroy());
+    this.rowObjs = [];
+    const g = this.rowsG;
+    g.clear();
+    const last = Math.min(this.state.modules.length, this.top + VISIBLE_ROWS);
+    for (let r = this.top; r < last; r++) {
+      const ms = this.state.modules[r];
+      const y = ROW_Y + (r - this.top) * ROW_H;
+      const color: PaletteKey = ms.unlocked ? ms.module.accent : 'dim';
+      if (ms.complete) this.check(g, 6, y + 4, 'lime');
+      else if (!ms.unlocked) this.rowObjs.push(this.add.image(6, y + 3, 'lock').setOrigin(0, 0).setAlpha(0.6));
+      this.rowObjs.push(drawText(this, NAME_X, y + 4, ms.module.title, { color: ms.unlocked ? color : 'dim' }));
+      ms.steps.forEach((st, c) => this.drawStep(g, ms, st, STEP_X + c * (STEP_W + STEP_GAP), y));
+      this.rowObjs.push(this.add.zone(0, y, W, ROW_H).setOrigin(0, 0).setInteractive({ useHandCursor: true }).on('pointerdown', (p: Phaser.Input.Pointer) => {
+        this.row = r;
+        this.col = Math.max(0, Math.min(ms.steps.length - 1, Math.floor((p.x - STEP_X) / (STEP_W + STEP_GAP))));
+        this.refresh();
+        this.activate();
+      }));
+    }
+    placeText(this.more, W - 8, 17, windowLabel(this.top, this.state.modules.length, VISIBLE_ROWS), { color: 'dim', align: 'right' });
   }
 
   private check(g: Phaser.GameObjects.Graphics, x: number, y: number, color: PaletteKey): void {
@@ -108,7 +131,7 @@ export class CourseScene extends Phaser.Scene {
   private drawStep(g: Phaser.GameObjects.Graphics, ms: ModuleStatus, st: StepStatus, x: number, y: number): void {
     const border: PaletteKey = st.done ? 'lime' : st.open ? ms.module.accent : 'dim';
     panel(g, x, y + 1, STEP_W, ROW_H - 3, border, 'deep', st.open || st.done ? 0.85 : 0.5);
-    drawText(this, x + STEP_W / 2, y + 4, st.label, { color: st.done ? 'lime' : st.open ? 'foam' : 'dim', align: 'center' });
+    this.rowObjs.push(drawText(this, x + STEP_W / 2, y + 4, st.label, { color: st.done ? 'lime' : st.open ? 'foam' : 'dim', align: 'center' }));
     if (!st.done && st.progress > 0) g.fillStyle(paletteInt(ms.module.accent), 1).fillRect(x + 2, y + ROW_H - 4, Math.round((STEP_W - 4) * st.progress), 1);
   }
 
@@ -140,8 +163,8 @@ export class CourseScene extends Phaser.Scene {
 
   private opensText(ms: ModuleStatus): string {
     const i = this.state.modules.indexOf(ms);
-    const next = this.state.modules.slice(i + 1).find((m) => m.module.requires.includes(ms.module.id));
-    return next ? ` Abre ${next.module.title}.` : '';
+    const opens = this.state.modules.slice(i + 1).filter((m) => m.module.requires.includes(ms.module.id));
+    return opens.length ? ` Abre ${opens.map((m) => m.module.title).join(' y ')}.` : '';
   }
 
   private lockedReason(ms: ModuleStatus, st: StepStatus): string {
@@ -160,8 +183,13 @@ export class CourseScene extends Phaser.Scene {
     const ms = this.state.modules[this.row];
     const st = ms.steps[this.col];
     hooks.selected = `${ms.module.id}:${st.id}`;
+    const top = scrollTop(this.top, this.row, this.state.modules.length, VISIBLE_ROWS);
+    if (top !== this.top) {
+      this.top = top;
+      this.drawRows();
+    }
     const x = STEP_X + this.col * (STEP_W + STEP_GAP);
-    const y = ROW_Y + this.row * ROW_H;
+    const y = ROW_Y + (this.row - this.top) * ROW_H;
     this.frame.clear();
     this.frame.lineStyle(1, paletteInt(st.open ? 'cyan' : 'dim'), 1).strokeRect(x - 1.5, y - 0.5, STEP_W + 3, ROW_H - 1);
     this.frame.lineStyle(1, paletteInt('dim'), 0.6).strokeRect(2.5, y + 0.5, NAME_X + 64, ROW_H - 2);
