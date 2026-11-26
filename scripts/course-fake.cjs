@@ -419,7 +419,113 @@ async function scenarioPlacement(browser) {
   await ctx.close();
 }
 
-const SCENARIOS = { fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement };
+// ---- second batch: Mástil, Rasgueo, Técnicas y Oído in the course, and their arcades in Turbo ---------------------------
+/** Ritmo cleared only (its practice step), no Trastes yet: Ninja level 3 must open Mástil and Cuerdas. */
+function rhythmOnlyBlob(now) {
+  const lvl = (stars) => ({ stars, plays: 2, at: now });
+  const levels = { [`salto:${PRACTICE_LEVEL}`]: lvl(3) };
+  for (let l = 1; l <= (instrument === 'guitar' ? 5 : 6); l++) levels[`pulso:${l}`] = lvl(2);
+  return { mastery: { version: 1, items: {} }, levels, course: { manual: [], steps: {}, tuner: true, migrated: true, placement: { at: now, skipped: true, skills: {} } } };
+}
+
+async function scenarioNewModules(browser) {
+  const { ctx, page, errors } = await freshHub(browser);
+  await skipPlacement(page);
+  const now = await ev(page, () => Date.now());
+  await setBlob(page, rhythmOnlyBlob(now));
+  await page.keyboard.press('u');
+  await L.waitScene(page, 'course');
+  await page.keyboard.press('Escape');
+  await L.waitHubReady(page);
+  let course = await hooks(page, 'course');
+  check(course.lit.includes('fireflies') && !course.lit.includes('fretboard') && !course.lit.includes('loom'), `newmods: lit before Ninja ${course.lit}`);
+  check(['strum', 'techniques', 'ear'].every((c) => !course.lit.includes(c)), `newmods: new cabinets lit too early ${course.lit}`);
+  const ids = course.modules.map((m) => m.id);
+  check(ids.length === 10 && ids.includes('fretboard') && ids.includes('strumming') && ids.includes('techniques') && ids.includes('ear'), `newmods: modules ${ids}`);
+  // Ninja level 3 with two stars or more opens Mástil AND Cuerdas (Cuerdas does not wait for Mástil).
+  await openGameFromHub(page, 'fireflies', 'practice', 3);
+  await L.waitScene(page, 'ninja');
+  const end = await L.autoplay(page, 'perfect');
+  check(end === 'results', `newmods: ninja ended in ${end}`);
+  await page.waitForFunction(() => window.__metalforge.results && window.__metalforge.results.unlocked, null, { timeout: 8000 });
+  await page.waitForTimeout(1800);
+  const res = await hooks(page, 'results');
+  out.newmods = { unlocked: res.unlocked, next: res.next };
+  check(res.stars >= 2, `newmods: ninja stars ${res.stars}`);
+  check(res.unlocked.includes('fretboard') && res.unlocked.includes('strings'), `newmods: results did not report Mástil and Cuerdas (${res.unlocked})`);
+  await shot(page, '27-desbloqueo-mastil');
+  await page.keyboard.press('Escape');
+  await L.waitHubReady(page);
+  course = await hooks(page, 'course');
+  check(course.lit.includes('fretboard') && course.lit.includes('loom') && !course.lit.includes('strum') && !course.lit.includes('ear'), `newmods: lit after Ninja ${course.lit}`);
+  await L.pressUntil(page, 'ArrowRight', 'fretboard');
+  await page.waitForTimeout(300);
+  await shot(page, '28-salon-mastil-encendido');
+  // The course screen scrolls: the last module can be reached and the list says where it is.
+  await openCourse(page);
+  check(await L.pressUntil(page, 'ArrowDown', 'ear:review'), 'newmods: cannot reach Oído in the course screen');
+  await page.waitForTimeout(300);
+  await shot(page, '29-curso-final');
+  check((await L.pressUntil(page, 'ArrowDown', 'fretboard:practice')) && (await L.pressUntil(page, 'ArrowLeft', 'fretboard:learn')), 'newmods: cannot go back to Mástil');
+  await page.keyboard.press('Enter');
+  await L.waitScene(page, 'cartografo', 15000);
+  out.errors = errors;
+  check(errors.length === 0, `newmods: console errors ${errors}`);
+  await ctx.close();
+}
+
+const NEW_GAME_SCENES = ['compas', 'concierto', 'diana', 'cohete', 'eco', 'contrasena', 'cartografo', 'codigo'];
+
+/** Turbo with the nine arcades: the list scrolls to all of them and each new arcade runs a (silent) round and ends the run. */
+async function scenarioTurboNew(browser) {
+  const { ctx, page, errors } = await L.newPage(browser, url, { open: true });
+  await ev(page, () => (window.__metalforge.useFakeInput = true));
+  await L.pickInstrument(page, instrument);
+  await L.waitHubReady(page);
+  for (const arcade of ['concierto', 'cohete', 'contrasena', 'codigo']) {
+    await L.pressUntil(page, 'ArrowRight', 'turbo');
+    await page.keyboard.press('Enter');
+    await L.waitScene(page, 'turbo');
+    await page.waitForTimeout(400);
+    if (arcade === 'concierto') await shot(page, '30-turbo-arriba');
+    check(await L.pressUntil(page, 'ArrowDown', arcade, 12), `turboNew: cannot select ${arcade}`);
+    await page.waitForTimeout(300);
+    if (arcade === 'codigo') await shot(page, '31-turbo-abajo');
+    await page.keyboard.press('Enter');
+    await L.waitScene(page, 'flow');
+    const intro = await hooks(page, 'flow');
+    check(intro.kind === 'turbo' && intro.stage === 'intro', `turboNew ${arcade}: no intro (${JSON.stringify(intro)})`);
+    await page.keyboard.press('Enter');
+    const g = await L.waitAny(page, NEW_GAME_SCENES, 15000);
+    check(g === arcade, `turboNew: ${arcade} opened ${g}`);
+    const t0 = Date.now();
+    let sc = g;
+    while (NEW_GAME_SCENES.includes(sc) && Date.now() - t0 < 240000) {
+      const moved = await ev(page, () => (window.__metalforge.fake ? (window.__metalforge.fake.advance(4), true) : false));
+      await page.waitForTimeout(moved ? 40 : 300);
+      sc = await L.scene(page);
+    }
+    check(sc === 'flow', `turboNew ${arcade}: silent round ended in ${sc}`);
+    await page.waitForTimeout(1200);
+    const fin = await hooks(page, 'flow');
+    check(fin && fin.stage === 'final' && fin.over, `turboNew ${arcade}: not over (${fin && fin.stage})`);
+    check(fin.outcomes.length === 1 && fin.outcomes[0].gameId === arcade, `turboNew ${arcade}: outcomes ${JSON.stringify(fin.outcomes)}`);
+    out.turboNew = { ...(out.turboNew ?? {}), [arcade]: { stage: fin.stage, outcomes: fin.outcomes.map((o) => `${o.gameId}:${o.level}:${o.stars}`) } };
+    await shot(page, `32-turbo-${arcade}-fin`);
+    await page.keyboard.press('Escape');
+    await L.waitAny(page, ['hub', 'turbo', 'results'], 10000);
+    if ((await L.scene(page)) !== 'hub') {
+      await page.keyboard.press('Escape');
+      await L.waitHubReady(page);
+    }
+    await L.waitHubReady(page);
+  }
+  out.errors = errors;
+  check(errors.length === 0, `turboNew: console errors ${errors}`);
+  await ctx.close();
+}
+
+const SCENARIOS = { fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement, newmods: scenarioNewModules, turbonew: scenarioTurboNew };
 
 (async () => {
   const browser = await L.launchBrowser();

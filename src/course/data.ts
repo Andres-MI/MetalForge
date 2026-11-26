@@ -11,7 +11,7 @@
  *
  * Guitar order follows the table of the design document: Ritmo, Trastes, Cuerdas, Acordes, Escalas; the second batch
  * (phase 9) hangs from the module whose knowledge it uses (see "Orden del curso" in docs/DISENO.md):
- *  - Notas del mástil (Cartógrafo, Código) after Trastes: it names the cells the player has just learnt to find, and it is
+ *  - Notas del mástil (Cartógrafo, Código; module title "Mástil": the course screen has room for 11 characters) after Trastes: it names the cells the player has just learnt to find, and it is
  *    listed right after Trastes so the recommended next step is the name of what was just played; Cuerdas does not wait for it.
  *  - Rasgueo (Compás, Concierto) after Acordes: it only strums chords already taught (the level plan reuses the chord shapes).
  *  - Técnicas (Diana, Cohete) after Escalas: slides, ligados and bends move between notes of a position the player knows.
@@ -115,7 +115,7 @@ const SCALES = (requires: string[]): ModuleSpec => ({
 });
 
 const FRETBOARD = (requires: string[]): ModuleSpec => ({
-  id: 'fretboard', title: 'Notas del mástil', skill: 'fretboard', cabinet: 'fretboard', accent: 'sky', blurb: 'Saber qué nota suena en cada sitio del mástil.',
+  id: 'fretboard', title: 'Mástil', skill: 'fretboard', cabinet: 'fretboard', accent: 'sky', blurb: 'Qué nota suena en cada cuerda y cada traste.',
   learn: 'cartografo', arcade: 'codigo', practiceLevel: 3, bossTitle: 'EL CARTÓGRAFO FANTASMA', bossLevels: [4, 5, 5], requires,
 });
 const STRUMMING = (requires: string[], bass: boolean): ModuleSpec => ({

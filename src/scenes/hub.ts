@@ -17,7 +17,11 @@ import { clearFlow, startDailyReview } from './courseNav';
 import { fit } from './flow';
 import { HUB_GAMES, SHORT_LABEL, type HubGame } from './hubData';
 
-/** Distance between cabinets: 42 px, closer when there are so many that the row would not fit the screen. */
+/**
+ * Distance between cabinets: 42 px, closer when there are so many that the row would not fit the screen. With the eleven
+ * cabinets of the second batch it is 28 px (24 px cabinets, 4 px apart, 304 px of 320): it still reads at 1280x720 (scripts/shots.cjs).
+ * Beyond ~13 cabinets the row would need to scroll with the camera or take a second row.
+ */
 const PITCH = Math.min(42, Math.floor((W - CABINET_W - 8) / Math.max(1, HUB_GAMES.length - 1)));
 const CAB_TOP = 44;
 const FLOOR_Y = CAB_TOP + CABINET_H;
@@ -122,9 +126,8 @@ export class HubScene extends Phaser.Scene {
         const ms = l.state.modules.find((m) => m.module.id === mod?.id);
         const learn = mod?.steps.find((s): s is PlayStep => s.kind === 'learn');
         const practice = mod?.steps.find((s): s is PlayStep => s.kind === 'practice');
-        // A cabinet whose games exist but that no course module covers yet is playable in the open-course mode (?curso=abierto).
-        const uncovered = !mod && hooks.courseOpen && !!(gameFor(g.id, 'learn') || gameFor(g.id, 'practice'));
-        return { lit: !!ms?.unlocked || uncovered, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game) };
+        // Every cabinet with games has a course module now: it lights up with the module (?curso=abierto opens them all).
+        return { lit: !!ms?.unlocked, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game) };
       });
       this.turboBest = Object.values(GAMES)
         .filter((g) => g.mode === 'practice')
