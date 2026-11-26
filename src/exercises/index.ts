@@ -3,6 +3,7 @@ import type { Exercise, SkillId } from '../model/exercise';
 import type { InstrumentId } from '../model/instrument';
 import { generateChords } from './chords';
 import type { GenerateOptions } from './common';
+import { generateFretboard } from './fretboard';
 import { generateFrets } from './frets';
 import { generateRhythm } from './rhythm';
 import { generateScales } from './scales';
@@ -11,11 +12,12 @@ import { generateStrings } from './strings';
 export { MAX_LEVEL, type GenerateOptions } from './common';
 export { generateChords, bassNotes, chordShape, CHORDS } from './chords';
 export { generateFrets, fretsZone } from './frets';
+export { generateFretboard, fretboardZone, fretboardAsk, fretboardMaxFret, fretboardAsksString, askedPositions, stringName, pcName, pcLetter, octaveOf, FRETBOARD_BPM, FRETBOARD_SPACING } from './fretboard';
 export { generateRhythm, rhythmBpm } from './rhythm';
 export { generateScales, scalesZone } from './scales';
 export { generateStrings, stringsZone } from './strings';
 
-export const FIRST_BATCH: SkillId[] = ['rhythm', 'frets', 'strings', 'chords', 'scales'];
+export const FIRST_BATCH: SkillId[] = ['rhythm', 'frets', 'strings', 'chords', 'scales', 'fretboard'];
 
 export function generate(skill: SkillId, opts: GenerateOptions): Exercise {
   switch (skill) {
@@ -29,6 +31,8 @@ export function generate(skill: SkillId, opts: GenerateOptions): Exercise {
       return generateChords(opts);
     case 'scales':
       return generateScales(opts);
+    case 'fretboard':
+      return generateFretboard(opts);
     default:
       throw new Error(`Habilidad sin generador todavía: ${skill}`);
   }
@@ -54,6 +58,10 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
   scales: [
     'Pentatónica menor, primera posición', 'Subir y bajar', 'Escala mayor', 'Terceras en la pentatónica', 'Terceras en la mayor',
     'Pentatónica, segunda posición', 'Pentatónica, otra posición', 'Mayor, posición del traste 7', 'Terceras en otra posición', 'Escala a tempo',
+  ],
+  fretboard: [
+    'Naturales en la cuerda grave, trastes 0-5', 'Naturales hasta el traste 12', 'Y la segunda cuerda', 'Y la cuerda más aguda', 'Naturales en todas las cuerdas',
+    'Cualquier octava, sin cuerda', 'Con sostenidos', 'Con bemoles', 'Octava exacta, en cualquier cuerda', 'Octava exacta a tempo',
   ],
 };
 

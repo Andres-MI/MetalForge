@@ -26,6 +26,11 @@ export interface RobotOptions {
   wrongChordRate?: number;
   /** Share of targets not played at all (timed only: untimed exercises would wait forever). */
   skipRate?: number;
+  /**
+   * Share of `pitchClass` targets (any octave is right) played one octave away from the default one. Exact count like
+   * `wrongRate`; no effect on the other kinds. Draws from the random stream only when it is set.
+   */
+  otherOctaveRate?: number;
   /** Constant delay of every pluck, in milliseconds. */
   delayMs?: number;
   seed?: number;
@@ -63,7 +68,7 @@ function stringFor(exercise: Exercise, midi: number, target: Target): number {
 }
 
 /** The plucks that satisfy a target (one for notes, one per string for a chord). */
-function correctPlucks(exercise: Exercise, target: Target, time: number, rand: () => number, wrong: boolean, wrongChord = false): PluckedNote[] {
+function correctPlucks(exercise: Exercise, target: Target, time: number, rand: () => number, wrong: boolean, wrongChord = false, otherOctave = false): PluckedNote[] {
   const inst = INSTRUMENTS[exercise.instrument];
   const k = target.kind;
   const shift = wrong ? 1 + Math.floor(rand() * 2) : 0; // 1 or 2 semitones off
@@ -73,7 +78,8 @@ function correctPlucks(exercise: Exercise, target: Target, time: number, rand: (
     case 'note':
       return [{ time, midi: k.midi + shift, string: stringFor(exercise, k.midi, target) }];
     case 'pitchClass': {
-      const midi = inst.openStrings[0] + ((k.pc - inst.openStrings[0] + 120) % 12) + 12;
+      let midi = inst.openStrings[0] + ((k.pc - inst.openStrings[0] + 120) % 12) + 12;
+      if (otherOctave) midi += midi + 12 <= Math.max(...inst.openStrings) + 12 ? 12 : -12;
       return [{ time, midi: midi + shift, string: stringFor(exercise, midi, target) }];
     }
     case 'anyOf': {
@@ -103,6 +109,7 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
   const chordIdx = exercise.targets.map((t, i) => (t.kind.type === 'chord' ? i : -1)).filter((i) => i >= 0);
   const wrongChordSet = new Set([...chooseExact(rand, chordIdx.length, opts.wrongChordRate ?? 0)].map((j) => chordIdx[j]));
   const skipSet = exercise.timed ? chooseExact(rand, n, opts.skipRate ?? 0) : new Set<number>();
+  const octaveSet = opts.otherOctaveRate ? chooseExact(rand, n, opts.otherOctaveRate) : new Set<number>();
 
   const plucks: PluckedNote[] = [];
   let clock = leadIn;
@@ -116,7 +123,7 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
       clock += gap;
     }
     const at = exercise.timed ? ideal + delay : clock + delay;
-    plucks.push(...correctPlucks(exercise, t, at, rand, false));
+    plucks.push(...correctPlucks(exercise, t, at, rand, false, false, octaveSet.has(i)));
     if (!exercise.timed) clock += gap;
   });
 
