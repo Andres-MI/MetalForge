@@ -93,6 +93,16 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Probar: `fake.strum({ mutedStrings, foreign, level })` (guitarra) y `fake.pluckNote` (bajo); `fake.candidates()` da las notas que el detector vigila.
   Ver `scripts/chords-fake.cjs`.
 
+## Notas del mástil (ejemplo: Cartógrafo y Código)
+
+- Un objetivo `pitchClass` (cualquier octava del nombre) acepta cualquier tono con ese nombre; `note` pide el tono exacto. «Sol en la cuerda La» es un `note`
+  con el tono de esa posición: el Judge no distingue cuerdas, así que vale cualquier posición que suene igual. Lo que se pide (nombre, cuerda, octava) está en el
+  `itemId` y se lee con `fretboardAsk` / `askView` (`src/game/fretboard/ask.ts`); `answersOf` lista los tonos que valen (los ganchos lo exponen como `answers`).
+- Cartógrafo (sin reloj): cada acierto revela casillas en `FretMap`; una nota equivocada solo dice cuál tocaste (`heardMessage`). El nivel 10 sí lleva reloj (una nota cada 4 pulsos).
+- Código (arcade): varios enemigos caen a la vez, pero el Judge sin reloj espera el objetivo del MÁS BAJO; la nota de uno de arriba cuenta como equivocada y la escena avisa.
+  El nivel 10 se juega sin reloj (`untimedWave`): la presión ya la pone la caída.
+- Un cartel del salón cuyo juego no está en `course/data.ts` se enciende solo con `?curso=abierto` (así lo usa `scripts/fretboard-fake.cjs`).
+
 ## Notas esperadas
 
 `GameSession.start()` llama a `input.setExpected(midis)` con las notas del ejercicio (`note` → su midi, `anyOf` y

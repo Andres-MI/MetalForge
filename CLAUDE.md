@@ -36,6 +36,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   equivocados/flojos, en silencio → reinicio más lento → resultados, nivel 10 a tempo) con la entrada falsa; en bajo toca las notas en orden;
   sale con código 1 si algo falla; capturas `test-results/chords-*`. `npx tsx scripts/make-chords-wav.ts <wav> correct|wrong [nivel]` +
   `node scripts/chords-audio.cjs <wav> [url] [nivel]` — Forja con rasgueos sintetizados (o con el vecino equivocado) como micrófono
+- `node scripts/fretboard-fake.cjs [url] [guitar|bass4|bass5] [cartografo|codigo|all]` — juega Cartógrafo (nota equivocada = dice cuál tocaste, acierto
+  = revela la casilla, saltar, otra octava vale en los niveles 6-8 y no en el 9, nivel 10 a tempo) y Código (partida perfecta de 3 oleadas, con otra
+  octava, nota equivocada y nota de un enemigo de arriba, octava exacta, en silencio → «Otra vez, más despacio» → resultados) con la entrada
+  falsa; usa `answers` de los ganchos para saber qué notas valen; sale con código 1 si algo falla; capturas `test-results/fretboard-*`
 - `node scripts/keys-rapid.cjs [url]` — ráfagas de teclas sin pausa en el salón y el selector de nivel: cada pulsación
   debe contar exactamente una vez
 - `npx tsx scripts/make-calibration-wav.ts <wav> [lagMs]` y `node scripts/calibrate.cjs <wav> [url] [etiqueta]` — WAV de
@@ -72,7 +76,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `keyboardFix.ts` (Phaser 3.90 repartía varias veces las teclas pulsadas en un mismo fotograma; se instala en `createGame`) y
   `hooks.ts` (`window.__metalforge`: `heard`, `scene`, `instrument`, `selected`, `backgroundEffects`, `useFakeInput`, `fake`,
   `judged`, `results` (con `arcade` en los arcades), `salto`, `fireflies`, `ninja`, `telar`, `portero`, `climb`, `tower`,
-  `calibration`, `audio`, `forge`, `wizard`, para automatizar).
+  `calibration`, `audio`, `forge`, `wizard`, `cartografo`, `codigo`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
   de la lista de `hubData.ts`), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
@@ -91,6 +95,10 @@ de construcción y sus prompts en `docs/FASES.md`.
   (`BASS_SPECS`, raíz-quinta-octava en forma cerrada) y `levelLabel(skill, level, instrument)` sus etiquetas. Los objetivos de
   acorde llevan `chord` (ordinal) para agrupar repeticiones. Criterios didácticos en `docs/DISENO.md`.
   Las zonas (`fretsZone`, `stringsZone`, `scalesZone`) no repiten tono: se prueba en `tests/exercises.test.ts`.
+  `fretboard.ts` (notas del mástil, 10 niveles: naturales en 1, 2, 3, 4 y todas las cuerdas pidiendo la cuerda; 6 cualquier octava sin cuerda; 7 sostenidos;
+  8 bemoles; 9 octava exacta; 10 a tempo): preguntar «Sol en la cuerda La» es un objetivo `note` con el tono exacto (`pos` solo lo usa la interfaz: vale
+  cualquier posición que suene igual), sin cuerda es `pitchClass`, con octava exacta es `note` sin `pos`. Lo que se pide está en el `itemId`
+  (`fretboard:<letra>@s<cuerda>|any|o<octava>`; `fretboardAsk` lo lee). Sostenido y bemol del mismo tono son dos nombres (`C#` y `Db`) y los dos valen el mismo tono.
 - `src/scoring/` — `Judge`: consume `DetectorEvent` y un `Exercise` y da un `TargetResult` por objetivo (con
   ventanas acierto/pronto/tarde, más anchas en bajo, recortadas por ejercicio a 0,3 y 0,6 veces el hueco mínimo entre notas, con suelo 0,04 s: `clampWindows`). Los acordes pasan por `ChordVerifier`: con `spectralChords` el Judge
   espera el evento `strum` y `spectralChordVerifier` lo lee (todas las notas del acorde presentes y ninguna contradictoria;
@@ -130,8 +138,13 @@ de construcción y sus prompts en `docs/FASES.md`.
   `forge/minute.ts` (`MinuteRound`: un minuto de cambios con el reloj de la sesión; mejor por pareja en la clave `changeBest` del blob);
   `wizard/state.ts` (`WizardRun`: críticos, bonus de cambio, fallos, llegada de enemigos, jefe, reinicio más lento; `TUNING`) y `pace.ts`.
   Sprites en `src/art/sprites-chords.ts`. `FakeControl.strum()` inyecta un rasgueo (cuerdas mudas, notas extrañas, fuerza).
+  `fretboard/ask.ts` (texto de lo que se pide: nombre, cuerda/octava, `heardMessage`, `answersOf` = tonos que valen), `cartografo/map.ts` (`FretMap`: casillas reveladas,
+  `mapLayout`: el mástil a 24 px por traste con filas de 13 px para seis cuerdas) y `codigo/` (Código: `state.ts` `CodigoRun` — enemigos que caen por carriles,
+  siempre manda el MÁS BAJO porque el Judge sin reloj espera los objetivos en orden de aparición, así que la nota de uno de arriba es una nota equivocada
+  con aviso; `pace.ts` tiempo de caída adaptativo con la misma regla que Ninja; el nivel 10 «a tempo» se juega sin reloj en el arcade, `untimedWave`).
+  Sprites en `src/art/sprites-fretboard.ts`; escenas `cartografo` y `codigo`; el cartel del salón no tiene módulo en `course/data.ts` todavía y solo se enciende con `?curso=abierto`.
 - `tests/helpers/robot.ts` — jugador robot: sintetiza el ejercicio con errores inyectables (`wrongRate`, `wrongChordRate` = acorde vecino
-  equivocado), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
+  equivocado, `otherOctaveRate` = nombre en otra octava), lo pasa por el detector real y el `Judge` (acordes por la vía espectral).
 
 ## Reglas
 
