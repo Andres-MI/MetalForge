@@ -1,5 +1,5 @@
 /** `npm run test:dsp` — runs the detector over synthetic guitar and bass audio and prints a report. */
-import { runChordBench, runScenario, scenarios } from './bench-lib';
+import { runChordBench, runScenario, runTechniqueBench, scenarios } from './bench-lib';
 
 const verbose = process.argv.includes('--verbose');
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -81,3 +81,35 @@ if (verbose) {
     console.log(`    fallo: ${k.kind} ${k.chord}${k.kind === 'wrong' ? ` <- ${k.played}` : ''} (${k.variant}) ${s}`);
   }
 }
+
+// ---- Técnicas: ligados, slides y bends contra audio sintético con la línea de retardo cambiando (ver src/detection/technique.ts) ----
+console.log('\ntécnicas (tono seguido con ventana adaptada; ligado = cambio de tono sin ataque nuevo)');
+const tech = runTechniqueBench({ trials: verbose ? 12 : 8 });
+console.log('instr.'.padEnd(7), 'técnica'.padEnd(14), 'bien'.padEnd(11), 'atq. mal'.padEnd(9), 'falsos'.padEnd(7), 'error bend (med / p95)'.padEnd(24), 'soltado'.padEnd(8), 'lat.med');
+const kindName: Record<string, string> = { hammer: 'hammer-on', pull: 'pull-off', series: 'ligados serie', slide: 'slide 2-5', bend: 'bend 1-2', bendRelease: 'bend y suelta', twoPicks: 'dos púas', rePick: 'misma púa', vibrato: 'vibrato', plain: 'nota sola' };
+const sums: Record<string, { found: number; n: number; fals: number }> = {};
+for (const r of tech.rows) {
+  const isBend = r.kind === 'bend' || r.kind === 'bendRelease';
+  console.log(
+    r.instrument.padEnd(7),
+    (kindName[r.kind] ?? r.kind).padEnd(14),
+    `${pct(r.found / r.n)} (${r.n})`.padEnd(11),
+    String(r.attackWrong).padEnd(9),
+    String(r.falseEvents).padEnd(7),
+    (isBend ? `${r.errMedian.toFixed(1)} / ${r.errP95.toFixed(1)} cents` : '-').padEnd(24),
+    (r.kind === 'bendRelease' ? `${r.released}/${r.n}` : '-').padEnd(8),
+    Number.isFinite(r.latencyMs) ? `${r.latencyMs.toFixed(0)} ms` : '-',
+  );
+  const g = r.kind === 'hammer' || r.kind === 'pull' || r.kind === 'series' ? 'ligados' : r.kind === 'slide' ? 'slides' : isBend ? 'bends' : 'trampas';
+  const s = (sums[g] ??= { found: 0, n: 0, fals: 0 });
+  s.found += r.found;
+  s.n += r.n;
+  s.fals += r.falseEvents;
+  if (verbose) r.failures.slice(0, 6).forEach((f) => console.log('    fallo:', f));
+}
+console.log(
+  'total:',
+  Object.entries(sums)
+    .map(([g, s]) => (g === 'trampas' ? `trampas sin ligado falso ${pct(s.found / s.n)} (${s.fals} falsos de ${s.n})` : `${g} ${pct(s.found / s.n)} (${s.n})`))
+    .join(' · '),
+);

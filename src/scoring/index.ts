@@ -13,3 +13,4 @@ export {
 export { chordCandidatesFor, chordSet, type ChordSet } from './chordSet';
 export { summarize } from './summary';
 export type { RoundSummary, ScoredTarget } from './types';
+export { TechniqueAttempt, BEND_CLEAN, BEND_TOLERANCE, BEND_HOLD, type TechniqueAnalysis } from './technique';

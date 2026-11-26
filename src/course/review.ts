@@ -25,7 +25,7 @@ export const SEEDS = 16;
 const ITEMS_PER_ROUND = 8;
 /** Estimated seconds a round of each game takes (learn rounds are shorter than arcade runs). */
 export const ROUND_SECONDS: Record<string, number> = {
-  pulso: 60, salto: 110, fireflies: 60, ninja: 100, telar: 60, portero: 100, forge: 70, wizard: 100, climb: 90, tower: 150,
+  pulso: 60, salto: 110, fireflies: 60, ninja: 100, telar: 60, portero: 100, forge: 70, wizard: 100, climb: 90, tower: 150, diana: 80, cohete: 120,
 };
 
 export interface ReviewRound {

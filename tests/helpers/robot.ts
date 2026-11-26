@@ -12,7 +12,7 @@ import { Judge, type JudgeOptions } from '../../src/scoring/judge';
 import { chordSet } from '../../src/scoring/chordSet';
 import { nearestWrong, shapeOf } from '../../scripts/bench-chords';
 import type { RoundSummary, ScoredTarget } from '../../src/scoring/types';
-import { renderPlucks, rng, type PluckedNote } from '../../src/synth/karplus';
+import { bendCurve, renderPlucks, renderTechniques, rng, slideCurve, stepCurve, type PitchPoint, type PluckedNote, type TechniqueNote } from '../../src/synth/karplus';
 
 export const SR = 48000;
 
@@ -39,6 +39,10 @@ export interface RobotOptions {
   /** Seconds between notes when the exercise is untimed. */
   untimedGap?: number;
   noise?: number;
+  /** Technique targets: share of legato targets played with new picks instead of legato (exact count). */
+  pickRate?: number;
+  /** Technique targets: share of bends that only reach half of the goal (the string is let go early). */
+  underbendRate?: number;
   /** Chords are verified spectrally (the real path). Default true; false = the old pitch-class verifier. */
   spectralChords?: boolean;
   judge?: JudgeOptions;
@@ -90,6 +94,8 @@ function correctPlucks(exercise: Exercise, target: Target, time: number, rand: (
       const midi = k.midis[Math.floor(rand() * k.midis.length)];
       return [{ time, midi: midi + (wrong ? 1 : 0), string: stringFor(exercise, midi, target) }];
     }
+    case 'technique':
+      return []; // rendered by `techniqueNote`
     case 'chord': {
       if (wrongChord) {
         const options = nearestWrong(k.name);
@@ -100,6 +106,40 @@ function correctPlucks(exercise: Exercise, target: Target, time: number, rand: (
       return shape.map((p, i) => ({ time: time + i * 0.012, midi: midiAt(inst, p) + (wrong ? 1 : 0), string: p.string }));
     }
   }
+}
+
+/** Seconds a technique target takes in the untimed robot (pluck, move, let it ring). */
+const TECH_GAP = 1.6;
+
+/** One string whose pitch follows the technique of the target (slide, hammer-on, pull-off, legato series, bend). */
+function techniqueNote(target: Target, time: number, length: number, shift: number, underbend: boolean): TechniqueNote {
+  const k = target.kind;
+  if (k.type !== 'technique') throw new Error('not a technique target');
+  const cents = (i: number) => (k.path[i] - k.path[0]) * 100;
+  let curve: PitchPoint[] = [];
+  const kicks: TechniqueNote['kicks'] = [];
+  switch (k.technique) {
+    case 'slide':
+      curve = slideCurve(0.25, cents(1), 0.2);
+      break;
+    case 'hammer':
+      curve = stepCurve(0.3, cents(1));
+      break;
+    case 'pull':
+      curve = stepCurve(0.3, cents(1));
+      kicks.push({ t: 0.3, velocity: 0.5 });
+      break;
+    case 'legato':
+      for (let i = 1; i < k.path.length; i++) {
+        curve.push(...stepCurve(0.25 + (i - 1) * 0.2, cents(i) - cents(i - 1), cents(i - 1)));
+        if (k.path[i] < k.path[i - 1]) kicks.push({ t: 0.25 + (i - 1) * 0.2, velocity: 0.5 });
+      }
+      break;
+    case 'bend':
+      curve = bendCurve(0.2, (k.semitones ?? 1) * 100 * (underbend ? 0.5 : 1), 0.25, 0.35, k.release ? 0.25 : 0);
+      break;
+  }
+  return { time, midi: k.path[0] + shift, curve: shift ? [] : curve, kicks: shift ? [] : kicks, length, velocity: 0.8 };
 }
 
 export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun {
@@ -116,10 +156,33 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
   const octaveSet = opts.otherOctaveRate ? chooseExact(rand, n, opts.otherOctaveRate) : new Set<number>();
 
   const plucks: PluckedNote[] = [];
+  const techNotes: TechniqueNote[] = [];
+  const techIdx = exercise.targets.map((t, i) => (t.kind.type === 'technique' && t.kind.technique !== 'slide' && t.kind.technique !== 'bend' ? i : -1)).filter((i) => i >= 0);
+  const pickSet = new Set([...chooseExact(rand, techIdx.length, opts.pickRate ?? 0)].map((j) => techIdx[j]));
+  const bendIdx = exercise.targets.map((t, i) => (t.kind.type === 'technique' && t.kind.technique === 'bend' ? i : -1)).filter((i) => i >= 0);
+  const underSet = new Set([...chooseExact(rand, bendIdx.length, opts.underbendRate ?? 0)].map((j) => bendIdx[j]));
   let clock = leadIn;
   exercise.targets.forEach((t, i) => {
     const ideal = exercise.timed ? leadIn + ((t.beat ?? 0) * 60) / (exercise.bpm ?? 60) : clock;
     if (skipSet.has(i)) return;
+    if (t.kind.type === 'technique') {
+      const spacing = exercise.timed ? (3 * 60) / (exercise.bpm ?? 60) : TECH_GAP;
+      const length = Math.min(1.5, spacing - 0.1);
+      let at = (exercise.timed ? ideal : clock) + delay;
+      if (wrongSet.has(i)) {
+        // A wrong pluck (a semitone or two off). Timed: it takes the place of the right one. Untimed: the player tries again.
+        techNotes.push(techniqueNote(t, at, exercise.timed ? length : 0.5, 1 + Math.floor(rand() * 2), false));
+        if (exercise.timed) return;
+        clock += 0.7;
+        at = clock + delay;
+      }
+      if (pickSet.has(i)) {
+        const path = t.kind.path;
+        path.forEach((midi, k) => techNotes.push({ time: at + 0.25 * k, midi, curve: [], length: k === path.length - 1 ? length - 0.25 * k : 0.25, velocity: 0.8 }));
+      } else techNotes.push(techniqueNote(t, at, length, 0, underSet.has(i)));
+      if (!exercise.timed) clock += TECH_GAP;
+      return;
+    }
     if (wrongSet.has(i) || wrongChordSet.has(i)) {
       plucks.push(...correctPlucks(exercise, t, ideal + delay, rand, wrongSet.has(i), wrongChordSet.has(i)));
       // Timed: the wrong note takes the place of the right one. Untimed: the player tries again.
@@ -131,16 +194,21 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
     if (!exercise.timed) clock += gap;
   });
 
-  const last = plucks.reduce((m, p) => Math.max(m, p.time), 0);
+  const last = Math.max(plucks.reduce((m, p) => Math.max(m, p.time), 0), techNotes.reduce((m, p) => Math.max(m, p.time + p.length), 0));
   const seconds = last + 1.2;
   const audio = renderPlucks(plucks, { sampleRate: SR, duration: seconds, noise: opts.noise, seed: 7 });
+  if (techNotes.length) {
+    const tech = renderTechniques(techNotes, { sampleRate: SR, duration: seconds, seed: 7, sustain: 4 });
+    for (let i = 0; i < audio.length; i++) audio[i] += tech[i];
+  }
   const det = new Detector({ sampleRate: SR, windowSize: inst.windowSize, ...pitchRange(inst) });
   // The game tells the detector which notes the exercise uses, as the real session does.
   det.setExpected(
     exercise.targets.flatMap((t) =>
-      t.kind.type === 'note' ? [t.kind.midi] : t.kind.type === 'anyOf' || t.kind.type === 'chord' ? t.kind.midis : [],
+      t.kind.type === 'note' ? [t.kind.midi] : t.kind.type === 'anyOf' || t.kind.type === 'chord' ? t.kind.midis : t.kind.type === 'technique' ? t.kind.path : [],
     ),
   );
+  if (exercise.skill === 'techniques') det.setTracking(true);
   // Chords go through the spectral path, as in a GameSession: the detector checks the chord being waited for.
   const spectral = opts.spectralChords ?? true;
   const hasChords = exercise.targets.some((t) => t.kind.type === 'chord');

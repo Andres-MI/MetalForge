@@ -140,3 +140,4 @@ export function scenarios(): Scenario[] {
 }
 
 export * from './bench-chords';
+export * from './bench-techniques';

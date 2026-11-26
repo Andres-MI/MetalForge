@@ -6,7 +6,8 @@ import { BlockProcessor } from './blocks';
 export type WorkerIn =
   | { type: 'init'; options: DetectorOptions; port: MessagePort }
   | { type: 'expected'; midis: number[] }
-  | { type: 'chord'; required: number[]; contradicting: number[] };
+  | { type: 'chord'; required: number[]; contradicting: number[] }
+  | { type: 'tracking'; on: boolean };
 export type WorkerOut = { type: 'events'; events: DetectorEvent[]; upTo: number };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -14,6 +15,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 let proc: BlockProcessor | null = null;
 let pendingExpected: number[] = [];
 let pendingChord: { required: number[]; contradicting: number[] } = { required: [], contradicting: [] };
+let pendingTracking = false;
 
 scope.onmessage = (ev: MessageEvent<WorkerIn>) => {
   const msg = ev.data;
@@ -27,10 +29,16 @@ scope.onmessage = (ev: MessageEvent<WorkerIn>) => {
     proc?.setChordCandidates(msg.required, msg.contradicting);
     return;
   }
+  if (msg.type === 'tracking') {
+    pendingTracking = msg.on;
+    proc?.setTracking(msg.on);
+    return;
+  }
   if (msg.type !== 'init') return;
   const p = new BlockProcessor(msg.options);
   p.setExpected(pendingExpected);
   p.setChordCandidates(pendingChord.required, pendingChord.contradicting);
+  p.setTracking(pendingTracking);
   proc = p;
   const port = msg.port;
   port.onmessage = (m: MessageEvent<{ samples: Float32Array; frame: number }>) => {

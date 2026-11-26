@@ -111,6 +111,17 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Concierto es un arcade de 3 canciones sobre la misma entrada (`release`/`spawn` como Salto); el estado puro (`ConciertoRun`) está en `src/game/concierto/` y se prueba en `tests/concierto.test.ts`.
   Bajo: `renderKickTrack` + `playBuffer` sueltan un bombo sintetizado en `session.clock.beat0Time`.
 - Probar: `scripts/strumming-fake.cjs`.
+## Técnicas (ejemplo: Diana y Cohete)
+
+- Un objetivo `technique` pide una púa y un movimiento del tono (slide, hammer-on, pull-off, ligados en serie, bend). `GameSession` pide al detector el seguimiento
+  continuo (`input.setTracking(true)`) y reenvía cada lectura de tono como evento de sesión `track` (no pasa por `heard`); `legato`/`slide` sí pasan por `heard`.
+  El `Judge` los puntúa (`src/scoring/technique.ts`); los juegos solo dibujan.
+- La curva de tu tono (`PitchCurve`, cents sobre la primera nota) y las líneas a alcanzar (`goalLevels`) son comunes a Diana (la gráfica) y Cohete (la altura de la nave y
+  los huecos de la puerta). Un ligado con púa se acepta pero no es limpio (`ScoredTarget.technique.picked`, `wrongAttempts` + 1).
+- Cohete sin reloj (niveles 1-9): cada puerta tiene su tiempo (`CoheteRun`); al agotarse choca y salta el objetivo (`skipCurrent`). Nivel 10 con reloj: las puertas llegan con
+  `session.beat()` y el `Judge` decide (acierto/pronto/tarde pasa; wrong/miss choca).
+- Probar: `fake.technique({ mistake: 'pitch' | 'half' | 'flat' | 'pick' | 'step' })` inyecta la púa, las lecturas de tono y los eventos; devuelve los segundos que dura
+  (avanza ese tiempo). Ver `scripts/techniques-fake.cjs` y `tests/cohete.test.ts`.
 
 ## Notas esperadas
 

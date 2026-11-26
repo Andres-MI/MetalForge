@@ -8,16 +8,22 @@
  * Untimed: the Judge waits for the current target. A wrong note is reported ('wrong', not final, with
  * what was heard) and the target stays; the right note resolves it with the reaction time as delta.
  *
+ * Techniques (kind `technique`): the first note of the path is the pluck (`note` event); the move is judged by `TechniqueAttempt`
+ * (technique.ts) from `legato`, `slide` and `track` events. Timed: the pluck is judged against the beat and the move must be
+ * done within `beats` after it, or the target is 'wrong' (it was plucked) or 'miss'. A legato played with new picks is a hit that
+ * costs cleanliness. Untimed: a wrong pluck or wrong landing is a wrong attempt and the player tries again.
+ *
  * Which event each kind listens to: attack = onset; note/pitchClass/anyOf = note (pitch);
  * chord = onset + the notes that follow it (see ChordVerifier). With `spectralChords` the Judge waits for the
  * detector's `strum` event of that attack (the audio check of the chord, ~230 ms after it) and the verifier reads it;
  * if it never comes the verdict falls back to the pitches heard.
  */
-import type { DetectorEvent } from '../detection/detector';
-import type { Exercise, Judgement, Target } from '../model/exercise';
+import { hasEmittedAt, type DetectorEvent } from '../detection/detector';
+import type { Exercise, Judgement, Target, TechniqueKind } from '../model/exercise';
 import type { InstrumentId } from '../model/instrument';
 import { pitchChordVerifier, spectralChordVerifier, type ChordAnalysis, type ChordHearing, type ChordKind, type ChordVerifier } from './chord';
 import { summarize } from './summary';
+import { TechniqueAttempt, type TechniqueAnalysis } from './technique';
 import type { RoundSummary, ScoredTarget } from './types';
 
 export interface Windows {
@@ -105,13 +111,14 @@ interface Attempt {
 /** Attacks closer than this to an open chord attempt are more strings of the same strum (spectral mode). */
 const STRUM_MERGE = 0.1;
 
-const PITCHED = new Set(['note', 'pitchClass', 'anyOf']);
+const PITCHED = new Set(['note', 'pitchClass', 'anyOf', 'technique']);
 
 function matchesPitch(target: Target, midi: number): boolean {
   const k = target.kind;
   if (k.type === 'note') return k.midi === midi;
   if (k.type === 'pitchClass') return (((midi % 12) + 12) % 12) === k.pc;
   if (k.type === 'anyOf') return k.midis.includes(midi);
+  if (k.type === 'technique') return k.path[0] === midi;
   return false;
 }
 
@@ -130,6 +137,8 @@ export class Judge {
   private readonly hasChords: boolean;
   /** Chord targets AND attack targets in one exercise (strumming): the strings of a strum must not count as several attacks. */
   private readonly mixed: boolean;
+  private readonly attempts2 = new Map<number, TechniqueAttempt>();
+  private readonly hasTechniques: boolean;
   private clock = -Infinity;
   private cursor = 0; // untimed
   private appeared: number; // untimed
@@ -149,6 +158,7 @@ export class Judge {
     this.appeared = this.start;
     this.hasChords = exercise.targets.some((t) => t.kind.type === 'chord');
     this.mixed = this.hasChords && exercise.targets.some((t) => t.kind.type === 'attack');
+    this.hasTechniques = exercise.targets.some((t) => t.kind.type === 'technique');
   }
 
   /** True when every target has a final result. */
@@ -181,7 +191,11 @@ export class Judge {
     const out: ScoredTarget[] = [];
     for (const e of events) {
       if (e.type === 'pitch') continue;
-      this.clock = Math.max(this.clock, e.type === 'note' || e.type === 'strum' ? e.emittedAt : e.time);
+      this.clock = Math.max(this.clock, hasEmittedAt(e) ? e.emittedAt : e.time);
+      if (e.type === 'track' || e.type === 'legato' || e.type === 'slide') {
+        if (this.hasTechniques) this.onMove(e, out);
+        continue;
+      }
       if (e.type === 'onset') this.onOnset(e.time, out);
       else if (e.type === 'strum') this.onStrum(e, out);
       else this.onNote(e.time, e.midi, out);
@@ -237,7 +251,7 @@ export class Judge {
     return Math.abs(delta) <= this.win.hit ? 'hit' : delta < 0 ? 'early' : 'late';
   }
 
-  private settle(i: number, judgement: Judgement, delta: number, out: ScoredTarget[], heard?: number[], chord?: ChordAnalysis): void {
+  private settle(i: number, judgement: Judgement, delta: number, out: ScoredTarget[], heard?: number[], chord?: ChordAnalysis, technique?: TechniqueAnalysis): void {
     const r: ScoredTarget = {
       itemId: this.ex.targets[i].itemId,
       judgement,
@@ -248,6 +262,7 @@ export class Judge {
       heard,
     };
     if (chord) r.chord = chord;
+    if (technique) r.technique = technique;
     this.finals[i] = r;
     out.push(r);
     if (!this.ex.timed && i === this.cursor) {
@@ -260,7 +275,7 @@ export class Judge {
     this.appeared = Math.max(this.appeared, rawTime);
   }
 
-  private wrongAttempt(i: number, heard: number[], out: ScoredTarget[], chord?: ChordAnalysis): void {
+  private wrongAttempt(i: number, heard: number[], out: ScoredTarget[], chord?: ChordAnalysis, technique?: TechniqueAnalysis): void {
     this.wrongs[i]++;
     const r: ScoredTarget = {
       itemId: this.ex.targets[i].itemId,
@@ -272,6 +287,7 @@ export class Judge {
       heard,
     };
     if (chord) r.chord = chord;
+    if (technique) r.technique = technique;
     out.push(r);
   }
 
@@ -315,7 +331,103 @@ export class Judge {
     }
   }
 
+  // ---- techniques ----
+
+  private attemptOf(i: number): TechniqueAttempt {
+    let a = this.attempts2.get(i);
+    if (!a) {
+      a = new TechniqueAttempt(this.ex.targets[i].kind as TechniqueKind);
+      this.attempts2.set(i, a);
+    }
+    return a;
+  }
+
+  /** Seconds after the expected pluck during which a timed technique may still be completed. */
+  private moveAllowance(i: number): number {
+    const t = this.ex.targets[i];
+    return ((t.beats ?? 1) * 60) / (this.ex.bpm ?? 60) + 0.5;
+  }
+
+  /** The move of target `i` is done: settle it. A pick instead of a legato, or a sloppy bend, is a hit that is not clean. */
+  private completeTechnique(i: number, a: TechniqueAttempt, rawTime: number, out: ScoredTarget[]): void {
+    const analysis = a.analysis;
+    if (analysis.picked || a.sloppy) this.wrongs[i]++;
+    const heard = [(this.ex.targets[i].kind as TechniqueKind).path.slice(-1)[0]];
+    if (this.ex.timed) {
+      const delta = a.pluckedAt - this.latency - this.expected(i);
+      this.settle(i, this.judgeDelta(delta), delta, out, heard, undefined, analysis);
+    } else {
+      const delta = Math.max(0, a.pluckedAt - this.appeared);
+      this.resolved(rawTime);
+      this.settle(i, 'hit', delta, out, heard, undefined, analysis);
+    }
+  }
+
+  /** The attempt failed (wrong pitch, wrong landing, a step instead of a glide). */
+  private failTechnique(i: number, a: TechniqueAttempt, out: ScoredTarget[]): void {
+    const analysis = a.analysis;
+    const heard = analysis.heard !== undefined ? [analysis.heard] : [];
+    if (this.ex.timed) {
+      this.settle(i, 'wrong', 0, out, heard, undefined, analysis);
+    } else {
+      this.wrongAttempt(i, heard, out, undefined, analysis);
+      a.reset();
+    }
+  }
+
+  private afterAttempt(i: number, a: TechniqueAttempt, rawTime: number, out: ScoredTarget[]): void {
+    if (this.finals[i]) return;
+    if (a.state === 'done') this.completeTechnique(i, a, rawTime, out);
+    else if (a.state === 'failed') this.failTechnique(i, a, out);
+  }
+
+  /** A pitched attack while there are technique targets. True when it was theirs. */
+  private onTechniqueNote(time: number, midi: number, out: ScoredTarget[]): boolean {
+    if (this.ex.timed) {
+      // A pick in the middle of a legato in progress counts for it (accepted, not clean).
+      for (const [i, a] of this.attempts2) {
+        if (!this.finals[i] && a.acceptsPick(midi) && time > a.pluckedAt + 0.05) {
+          a.note(time, midi);
+          this.afterAttempt(i, a, time, out);
+          return true;
+        }
+      }
+      const c = this.timedCandidates(time, (t) => t.kind.type === 'technique');
+      const hit = c.find((x) => this.attemptOf(x.i).state !== 'move');
+      if (!c.length || !hit) return c.length > 0;
+      const a = this.attemptOf(hit.i);
+      a.note(time, midi);
+      if (a.state === 'failed') {
+        // Wrong pitch inside the window of this target: the same rule as a wrong note.
+        this.settle(hit.i, 'wrong', hit.delta, out, [midi], undefined, a.analysis);
+      } else this.afterAttempt(hit.i, a, time, out);
+      return true;
+    }
+    const i = this.cursor;
+    const target = this.ex.targets[i];
+    if (!target || target.kind.type !== 'technique' || time < this.appeared - 0.02) return false;
+    const a = this.attemptOf(i);
+    a.note(time, midi);
+    this.afterAttempt(i, a, time, out);
+    return true;
+  }
+
+  /** `track`, `legato` and `slide` events: they belong to the attempts that are in the middle of a move. */
+  private onMove(e: Extract<DetectorEvent, { type: 'track' | 'legato' | 'slide' }>, out: ScoredTarget[]): void {
+    const feed = (i: number) => {
+      const a = this.attempts2.get(i);
+      if (!a || this.finals[i] || a.state !== 'move') return;
+      if (e.type === 'track') a.track(e);
+      else if (e.type === 'legato') a.legato(e);
+      else a.slide(e);
+      this.afterAttempt(i, a, e.time, out);
+    };
+    if (this.ex.timed) [...this.attempts2.keys()].forEach(feed);
+    else feed(this.cursor);
+  }
+
   private onNote(time: number, midi: number, out: ScoredTarget[]): void {
+    if (this.hasTechniques && this.onTechniqueNote(time, midi, out)) return;
     const attempt = this.attempts.find((a) => a.open && time >= a.time - 0.005 && time <= a.time + this.win.chord);
     if (attempt) {
       attempt.notes.push(midi);
@@ -412,7 +524,13 @@ export class Judge {
     if (!this.ex.timed) return;
     this.finals.forEach((f, i) => {
       if (f) return;
-      if (this.clock > this.expected(i) + this.latency + this.win.outer + this.win.grace) this.settle(i, 'miss', 0, out);
+      const extra = this.ex.targets[i].kind.type === 'technique' ? this.moveAllowance(i) : 0;
+      if (this.clock > this.expected(i) + this.latency + this.win.outer + this.win.grace + extra) {
+        const a = this.attempts2.get(i);
+        // Plucked on time but the move never came: wrong, not a miss.
+        if (a && a.state === 'move') this.settle(i, 'wrong', a.pluckedAt - this.latency - this.expected(i), out, [], undefined, a.timeout());
+        else this.settle(i, 'miss', 0, out);
+      }
     });
   }
 }

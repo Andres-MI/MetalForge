@@ -265,3 +265,6 @@ Object.assign(SPRITES, FRETBOARD_SPRITES);
 // Compás and Concierto (strumming skill).
 import { STRUMMING_SPRITES } from './sprites-strumming';
 Object.assign(SPRITES, STRUMMING_SPRITES);
+// Diana and Cohete (techniques skill).
+import { TECHNIQUES_SPRITES } from './sprites-techniques';
+Object.assign(SPRITES, TECHNIQUES_SPRITES);

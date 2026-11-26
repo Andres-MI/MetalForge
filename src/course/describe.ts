@@ -22,6 +22,7 @@ export function describeTarget(ex: Exercise, index: number): TargetInfo {
   if (k.type === 'attack') return { big: 'Toca', small: 'En cada golpe, a tiempo', midis: [], chord: null };
   if (k.type === 'anyOf') return { big: 'Libre', small: 'Cualquier nota de la escala', midis: k.midis, chord: null };
   if (k.type === 'pitchClass') return { big: String(k.pc), small: '', midis: [], chord: null };
+  if (k.type === 'technique') return { big: noteNameWithOctave(k.path[0]), small: `Técnica: ${k.technique}`, midis: [k.path[0]], chord: null };
   if (k.type === 'chord') {
     const frets = inst.openStrings.map((_, s) => {
       const p = (k.shape ?? []).find((x) => x.string === s);

@@ -25,6 +25,7 @@ export const HUB_GAMES: HubGame[] = [
   { id: 'climb', title: 'Escalada / Torre', skill: 'Escalas', description: 'Sube la pared tocando la escala en orden.', accent: 'violet', icon: 'icon-climb' },
   { id: 'fretboard', title: 'Cartógrafo / Código', skill: 'Notas del mástil', description: 'Dibuja el mapa del mástil nota a nota.', accent: 'magenta', icon: 'icon-fretboard' },
   { id: 'strum', title: 'Compás / Concierto', skill: 'Rasgueo con acordes', description: 'Rasguea el patrón y llena la sala.', accent: 'magenta', icon: 'icon-strum' },
+  { id: 'techniques', title: 'Diana / Cohete', skill: 'Bends, slides y ligados', description: 'Lleva tu tono hasta la línea o cruza la cueva.', accent: 'magenta', icon: 'icon-rocket' },
   { id: 'tuner', title: 'Afinador', skill: 'Herramienta', description: 'Afina cada cuerda con la aguja de cents.', scene: 'tuner', accent: 'magenta', icon: 'icon-fork' },
   { id: 'turbo', title: 'Turbo', skill: 'Velocidad', description: 'El tempo sube en bucle hasta que caigas.', scene: 'turbo', accent: 'amber', icon: 'icon-bolt' },
 ];
