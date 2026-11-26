@@ -30,6 +30,8 @@ export interface InputHandle {
    * detector emits one `strum` event per attack (about 230 ms later). Empty `required` clears it.
    */
   setChordCandidates(required: number[], contradicting: number[]): void;
+  /** Turns on the fast pitch track and the technique events (`track`, `legato`, `slide`) for the techniques games. */
+  setTracking(on: boolean): void;
   /** Context time (s) of the first captured sample; null until the first block arrives. */
   captureStart(): number | null;
   /** Diagnostics: seconds the processed audio trails `context.currentTime` (median of the last blocks). */
@@ -81,6 +83,7 @@ export async function startInput(
     context,
     setExpected: (midis) => worker.postMessage({ type: 'expected', midis }),
     setChordCandidates: (required, contradicting) => worker.postMessage({ type: 'chord', required, contradicting }),
+    setTracking: (on) => worker.postMessage({ type: 'tracking', on }),
     captureStart: () => firstUpTo,
     lag() {
       if (!lags.length) return 0;

@@ -7,6 +7,9 @@
  *  - note:  the pitch of that pluck, as soon as it is stable. `time` is the pluck, `emittedAt` is when
  *           we knew, so emittedAt - time is the detection latency.
  *  - pitch: periodic reading of the sustained pitch (tuner, bends).
+ *  - track / legato / slide: only after `setTracking(true)` (the techniques games). `track` is a fast pitch reading
+ *           (every ~10 ms, window adapted to the pitch of the ringing note, so a bend or a slide can be followed);
+ *           `legato` and `slide` come from `TechniqueTracker` (technique.ts): a pitch change with no new attack.
  *  - strum: only when chord candidates are set (`setChordCandidates`): after an attack, once ~230 ms of audio
  *           have arrived, how clearly new energy appeared at each candidate note (see chord.ts). `time` is the
  *           attack (same as its onset event), `emittedAt` when we knew.
@@ -14,6 +17,17 @@
 import { fft, nextPow2 } from './fft';
 import { detectPitch } from './pitch';
 import { analyzeStrum, strumLayout, STRUM_PARAMS } from './chord';
+import { TechniqueTracker, type TechniqueEvent } from './technique';
+
+/**
+ * With tracking on, an attack needs the energy to grow by this factor (instead of `onsetRatio`): a pull-off plucks the
+ * string a little and a hammer-on thumps it, and neither may count as a new note. A real pick over a ringing note is
+ * louder than this; a very soft one is judged by the game as a legato (documented in docs/DISENO.md).
+ */
+export const TECHNIQUE_ONSET_RATIO = 1.7;
+
+/** Minimum clarity of a `track` reading. */
+export const TRACK_CLARITY = 0.4;
 
 export interface DetectorOptions {
   sampleRate: number;
@@ -29,13 +43,22 @@ export interface DetectorOptions {
   /** Seconds after an attack during which another one is ignored. */
   refractory?: number;
   minClarity?: number;
+  /** Attack ratio while tracking (see TECHNIQUE_ONSET_RATIO). */
+  trackOnsetRatio?: number;
 }
 
 export type DetectorEvent =
   | { type: 'onset'; time: number; rms: number }
   | { type: 'note'; time: number; emittedAt: number; freq: number; midi: number; clarity: number }
   | { type: 'pitch'; time: number; freq: number; clarity: number; rms: number }
-  | { type: 'strum'; time: number; emittedAt: number; strengths: Record<number, number>; shadowed: number[] };
+  | { type: 'strum'; time: number; emittedAt: number; strengths: Record<number, number>; shadowed: number[] }
+  | { type: 'track'; time: number; emittedAt: number; freq: number; midi: number; clarity: number; rms: number; span: number }
+  | TechniqueEvent;
+
+/** Events that carry `emittedAt` (when the detector knew) besides `time` (when it happened). */
+export function hasEmittedAt(e: DetectorEvent): e is Extract<DetectorEvent, { emittedAt: number }> {
+  return 'emittedAt' in e;
+}
 
 export class Detector {
   private readonly o: Required<DetectorOptions>;
@@ -59,6 +82,13 @@ export class Detector {
   private readonly chordMask: number;
   private chordCandidates: { required: number[]; contradicting: number[] } | null = null;
   private strum: { at: number; required: number[]; contradicting: number[] } | null = null;
+  // Techniques: fast pitch track (see setTracking).
+  private tracking = false;
+  private readonly technique = new TechniqueTracker();
+  private trackFreq: number | null = null;
+  private trackSince = 0; // sample index of the last attack: the track only looks at audio after it
+  private trackLastGood = -Infinity; // sample index
+  private trackMisses = 0;
 
   constructor(opts: DetectorOptions) {
     this.o = {
@@ -67,6 +97,7 @@ export class Detector {
       onsetRatio: 1.7,
       refractory: 0.045,
       minClarity: 0.85,
+      trackOnsetRatio: TECHNIQUE_ONSET_RATIO,
       ...opts,
     };
     this.ring = new Float32Array(this.o.windowSize);
@@ -219,6 +250,16 @@ export class Detector {
     if (!this.chordCandidates) this.strum = null;
   }
 
+  /**
+   * Turns on the fast pitch track and the technique events (`track`, `legato`, `slide`). Off by default: it costs one
+   * pitch reading every two hops. The `pitch` and `note` events do not change.
+   */
+  setTracking(on: boolean): void {
+    this.tracking = on;
+    this.technique.reset();
+    this.trackFreq = null;
+  }
+
   process(chunk: Float32Array): DetectorEvent[] {
     const events: DetectorEvent[] = [];
     const { hop, windowSize } = this.o;
@@ -265,6 +306,46 @@ export class Detector {
     return { type: 'strum', time: at / sampleRate, emittedAt: now / sampleRate, strengths, shadowed };
   }
 
+  /**
+   * Fast pitch reading for techniques: a window just long enough for two periods of the lowest pitch the note can reach
+   * in a few readings (0.7 x the last one), looking only at audio after the last attack. Readings feed `TechniqueTracker`.
+   */
+  private trackHop(rms: number, events: DetectorEvent[]): void {
+    const { sampleRate, windowSize, fmin, fmax } = this.o;
+    const now = this.written;
+    if (rms <= this.o.silenceRms) {
+      this.trackFreq = null;
+      return;
+    }
+    if (this.trackFreq === null) return;
+    if (now - this.trackLastGood > 0.35 * sampleRate) {
+      this.trackFreq = null; // lost it
+      return;
+    }
+    // After a few misses the pitch may have jumped out of reach (a big hammer-on): search the whole range again.
+    const wide = this.trackMisses >= 3;
+    const lo = wide ? fmin : Math.max(fmin, this.trackFreq * 0.8);
+    const hi = wide ? fmax : Math.min(fmax, this.trackFreq * 1.6);
+    const needed = Math.ceil((2.2 * sampleRate) / lo);
+    const n = Math.min(windowSize, Math.max(512, needed), now - this.trackSince);
+    if (n < needed || n < 512) return;
+    const r = detectPitch(this.tail(n), sampleRate, { fmin: lo, fmax: hi }, 0, n);
+    // Clarity drops (0.5-0.7) while the pitch moves under a long window, and the search is already limited to the
+    // neighbourhood of the last reading: a lower bar than for notes.
+    if (!r || r.clarity < (wide ? 0.7 : TRACK_CLARITY)) {
+      this.trackMisses++;
+      return;
+    }
+    this.trackMisses = 0;
+    this.trackFreq = r.freq;
+    this.trackLastGood = now;
+    const midi = 69 + 12 * Math.log2(r.freq / 440);
+    const time = (now - n / 2) / sampleRate;
+    const span = n / sampleRate;
+    events.push({ type: 'track', time, emittedAt: now / sampleRate, freq: r.freq, midi, clarity: r.clarity, rms, span });
+    events.push(...this.technique.push({ time, midi, clarity: r.clarity, span }, now / sampleRate));
+  }
+
   private onHop(rms: number, events: DetectorEvent[]): void {
     const { sampleRate, hop, windowSize, fmin, fmax, minClarity } = this.o;
     const now = this.written;
@@ -277,7 +358,7 @@ export class Detector {
     const refractorySamples = this.o.refractory * sampleRate;
     if (
       rms > this.o.silenceRms * 2 &&
-      rms > this.o.onsetRatio * Math.max(past, this.o.silenceRms) &&
+      rms > (this.tracking ? Math.max(this.o.onsetRatio, this.o.trackOnsetRatio) : this.o.onsetRatio) * Math.max(past, this.o.silenceRms) &&
       rms > prev &&
       now - this.lastOnset > refractorySamples
     ) {
@@ -296,6 +377,11 @@ export class Detector {
         if (before && before.clarity >= minClarity) preMidi = Math.round(69 + 12 * Math.log2(before.freq / 440));
       }
       this.pending = { at, lastMidi: null, agree: 0, pre, preMidi };
+      if (this.tracking) {
+        this.technique.reset();
+        this.trackFreq = null;
+        this.trackSince = at;
+      }
       events.push({ type: 'onset', time: at / sampleRate, rms });
       // The strings of one strum arrive over 50-80 ms and may trigger several attacks: they are one strum.
       const merging = this.strum !== null && at - this.strum.at < 0.1 * sampleRate;
@@ -349,6 +435,10 @@ export class Detector {
           }
           if (p.agree >= 2) {
             events.push({ type: 'note', time: p.at / sampleRate, emittedAt: now / sampleRate, freq, midi, clarity });
+            if (this.tracking) {
+              this.trackFreq = freq;
+              this.trackLastGood = now;
+            }
             this.pending = null;
           }
         } else {
@@ -359,11 +449,18 @@ export class Detector {
       if (this.pending && tooLong) this.pending = null; // unpitched attack (mute, noise)
     }
 
+    if (this.tracking && this.hopCount % 2 === 0) this.trackHop(rms, events);
+
     // --- continuous reading, every 4 hops, on the full window ---
     if (this.hopCount % 4 === 0 && this.written >= windowSize && rms > this.o.silenceRms) {
       const r = detectPitch(this.tail(windowSize), sampleRate, { fmin, fmax }, 0, windowSize);
       if (r && r.clarity >= minClarity) {
         events.push({ type: 'pitch', time: now / sampleRate, freq: r.freq, clarity: r.clarity, rms });
+        // A note that began before tracking was turned on (or was lost): pick it up from the slow reading.
+        if (this.tracking && this.trackFreq === null && !this.pending) {
+          this.trackFreq = r.freq;
+          this.trackLastGood = now;
+        }
       }
     }
   }

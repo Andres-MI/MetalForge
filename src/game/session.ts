@@ -12,7 +12,7 @@
  * Games made of several rounds (Salto) chain sessions on the SAME input: `release()` the finished or abandoned
  * one (it keeps the input open) and `spawn(exercise)` the next; only the last one is `dispose()`d.
  */
-import type { DetectorEvent } from '../detection/detector';
+import { hasEmittedAt, type DetectorEvent } from '../detection/detector';
 import type { Exercise } from '../model/exercise';
 import { emptyMastery, updateMastery, type Mastery } from '../progress';
 import { chordSet } from '../scoring/chordSet';
@@ -37,6 +37,8 @@ export interface SessionEvents {
   stray: () => void;
   /** Every onset/note the detector reported, for visuals (`time` is on the context timeline). */
   heard: (e: DetectorEvent) => void;
+  /** Techniques games: a fast pitch reading (every ~10 ms while a note rings; `time` on the context timeline). */
+  track: (e: Extract<DetectorEvent, { type: 'track' }>) => void;
   /** The round ended; mastery has been updated (and saved when a store was given). */
   finished: (summary: RoundSummary, results: ScoredTarget[]) => void;
 }
@@ -85,6 +87,8 @@ export class GameSession {
   private released = false;
   private readonly opts: SessionOptions;
   private readonly spectralChords: boolean;
+  /** Techniques games ask the input for the fast pitch track (`track`, `legato`, `slide` events). */
+  private readonly tracking: boolean;
   private candidatesFor = -2; // target index whose chord notes the input was last given
 
   constructor(opts: SessionOptions) {
@@ -99,6 +103,7 @@ export class GameSession {
     this.tickMs = opts.tickMs ?? 30;
     // An input that can check chords makes the Judge wait for the strum events (see the Detector).
     this.spectralChords = typeof opts.input.setChordCandidates === 'function' && opts.exercise.targets.some((t) => t.kind.type === 'chord');
+    this.tracking = typeof opts.input.setTracking === 'function' && opts.exercise.skill === 'techniques';
     this.judge = new Judge(opts.exercise, { startTime: 0, latencyOffset: this.latency, spectralChords: this.spectralChords });
     const sink = opts.clickSink ?? (opts.input.context ? new AudioClickSink(opts.input.context) : { click() {} });
     this.metronome = new Metronome(this.clock, sink, { volume: opts.metronome?.volume, muted: opts.metronome?.on === false });
@@ -140,6 +145,7 @@ export class GameSession {
     if (this.hasPulse) this.metronome.start();
     this.input.setExpected?.(expectedMidis(this.exercise));
     this.syncChordCandidates();
+    if (this.tracking) this.input.setTracking?.(true);
     // A real input has no virtual driver: tick on a timer (it only polls; musical time comes from the clock).
     if (this.input.kind === 'audio') this.timer = setInterval(() => this.tick(), this.tickMs);
     this.tick();
@@ -199,6 +205,7 @@ export class GameSession {
     this.unsubscribe?.();
     this.unsubscribe = null;
     if (this.spectralChords) this.input.setChordCandidates?.([], []);
+    if (this.tracking) this.input.setTracking?.(false);
   }
 
   /** Aborts the round without saving anything and closes the input. */
@@ -219,10 +226,13 @@ export class GameSession {
     if (this._finished || this.clock.state !== 'running') return;
     this.lastUpTo = Math.max(this.lastUpTo, upTo);
     const mapped = events.map((e): DetectorEvent => {
-      if (e.type === 'note' || e.type === 'strum') return { ...e, time: this.toGame(e.time), emittedAt: this.toGame(e.emittedAt) };
+      if (hasEmittedAt(e)) return { ...e, time: this.toGame(e.time), emittedAt: this.toGame(e.emittedAt) };
       return { ...e, time: this.toGame(e.time) };
     });
-    for (const e of events) if (e.type !== 'pitch' && e.type !== 'strum') this.emit('heard', e);
+    for (const e of events) {
+      if (e.type === 'track') this.emit('track', e);
+      else if (e.type !== 'pitch' && e.type !== 'strum') this.emit('heard', e);
+    }
     this.handle(this.judge.push(mapped));
     this.countStrays();
     this.tick();

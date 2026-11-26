@@ -8,7 +8,7 @@
  * ended (the input stalled), the gap is filled with zeros so the sample count keeps matching the context
  * frame count; a gap over `maxGap` seconds restarts the origin instead.
  */
-import { Detector, type DetectorEvent, type DetectorOptions } from '../detection/detector';
+import { Detector, hasEmittedAt, type DetectorEvent, type DetectorOptions } from '../detection/detector';
 
 export class BlockProcessor {
   private readonly detector: Detector;
@@ -38,6 +38,11 @@ export class BlockProcessor {
     this.detector.setChordCandidates(required, contradicting);
   }
 
+  /** Turns the techniques track on or off (see `Detector.setTracking`). */
+  setTracking(on: boolean): void {
+    this.detector.setTracking(on);
+  }
+
   /** Feeds one block; returns events (context-time) and how far the detector has now processed (context seconds). */
   push(samples: Float32Array, frame: number): { events: DetectorEvent[]; upTo: number } {
     const events: DetectorEvent[] = [];
@@ -55,7 +60,7 @@ export class BlockProcessor {
     this.fed += samples.length;
     const shift = this.originFrame / this.sr;
     const shifted = events.map((e): DetectorEvent => {
-      if (e.type === 'note' || e.type === 'strum') return { ...e, time: e.time + shift, emittedAt: e.emittedAt + shift };
+      if (hasEmittedAt(e)) return { ...e, time: e.time + shift, emittedAt: e.emittedAt + shift };
       return { ...e, time: e.time + shift };
     });
     return { events: shifted, upTo: shift + this.fed / this.sr };

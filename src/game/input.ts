@@ -3,7 +3,7 @@
  * the real microphone (`openAudioInput`) and `FakeInput`, a virtual-time source that tests and browser
  * automation drive by hand. Events are always DetectorEvents with times on the "context timeline".
  */
-import type { DetectorEvent } from '../detection/detector';
+import { hasEmittedAt, type DetectorEvent } from '../detection/detector';
 import type { Instrument } from '../model/instrument';
 import type { ChordKind } from '../scoring/chord';
 import { chordSet } from '../scoring/chordSet';
@@ -29,6 +29,8 @@ export interface GameInput extends TimeSource {
    * Its presence means "this input can verify chords spectrally": the session then waits for them.
    */
   setChordCandidates?(required: number[], contradicting: number[]): void;
+  /** Turns on the fast pitch track and the technique events (`track`, `legato`, `slide`); the techniques games ask for it. */
+  setTracking?(on: boolean): void;
   /** Audio chain diagnostics (seconds), real input only. */
   info?(): { lag: number; base: number; output: number };
   stop(): void;
@@ -59,6 +61,7 @@ export async function openAudioInput(inst: Instrument): Promise<GameInput> {
     info: () => ({ lag: handle.lag(), ...handle.latencies() }),
     setExpected: (midis) => handle.setExpected(midis),
     setChordCandidates: (required, contradicting) => handle.setChordCandidates(required, contradicting),
+    setTracking: (on) => handle.setTracking(on),
     subscribe(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
@@ -91,6 +94,12 @@ export class FakeInput implements GameInput {
   chordCandidates: { required: number[]; contradicting: number[] } = { required: [], contradicting: [] };
   setChordCandidates(required: number[], contradicting: number[]): void {
     this.chordCandidates = { required: [...required], contradicting: [...contradicting] };
+  }
+
+  /** Whether the session asked for the pitch track (tests read it). */
+  tracking = false;
+  setTracking(on: boolean): void {
+    this.tracking = on;
   }
 
   now(): number {
@@ -144,7 +153,7 @@ export class FakeInput implements GameInput {
 }
 
 function deliveredAt(e: DetectorEvent): number {
-  return e.type === 'note' || e.type === 'strum' ? e.emittedAt : e.time;
+  return hasEmittedAt(e) ? e.emittedAt : e.time;
 }
 
 /** An onset (and optionally the note that follows) at a context time, shaped like the real detector's output. */
