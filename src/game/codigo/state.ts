@@ -30,6 +30,9 @@ export const MAX_MULTIPLIER = 5;
 export const WRONG_GRACE = 0.25;
 /** When the screen empties the next enemy comes this many seconds later (not after the whole gap). */
 export const NEXT_DELAY = 0.6;
+/** Seconds between the arrivals of two consecutive enemies at the firewall, at least. */
+export const ARRIVAL_GAP = 0.5;
+
 /** Columns the enemies fall in. Consecutive enemies are 3 columns apart, so the three on screen never overlap. */
 export const LANES = 4;
 
@@ -119,7 +122,11 @@ export class CodigoRun {
   }
 
   spawn(now: number): Foe {
-    const foe: Foe = { index: this.next++, spawnedAt: now, fall: this.fall, wrongs: 0 };
+    // Order of appearance is the order to play: a newer enemy never reaches the firewall before (or with) the one
+    // ahead of it, even after the pace has sped up, so the lowest enemy on screen is always the oldest one.
+    const ahead = this.field[this.field.length - 1];
+    const fall = ahead ? Math.max(this.fall, ahead.spawnedAt + ahead.fall + ARRIVAL_GAP - now) : this.fall;
+    const foe: Foe = { index: this.next++, spawnedAt: now, fall, wrongs: 0 };
     this.field.push(foe);
     this.nextSpawnAt = now + spawnGap(this.fall);
     return foe;

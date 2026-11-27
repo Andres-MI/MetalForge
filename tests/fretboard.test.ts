@@ -4,7 +4,7 @@ import { askedPositions, fretboardAsk, fretboardZone, generate, levelLabel, MAX_
 import { FRETBOARD_BPM } from '../src/exercises/fretboard';
 import { FretMap, mapLayout } from '../src/game/cartografo/map';
 import { baseFall, spawnGap, MAX_ON_SCREEN } from '../src/game/codigo/pace';
-import { CodigoRun, CLUMSY_POINTS, KILL_POINTS, MAX_HEARTS, MAX_RESTARTS, WAVES, WRONG_GRACE, laneFor, LANES, untimedWave } from '../src/game/codigo/state';
+import { ARRIVAL_GAP, CodigoRun, CLUMSY_POINTS, KILL_POINTS, MAX_HEARTS, MAX_RESTARTS, WAVES, WRONG_GRACE, laneFor, LANES, untimedWave } from '../src/game/codigo/state';
 import { answersOf, askView, heardMessage, heardName } from '../src/game/fretboard/ask';
 import type { Exercise, Target } from '../src/model/exercise';
 import { INSTRUMENTS, midiAt, positionsFor, type InstrumentId } from '../src/model/instrument';
@@ -315,6 +315,21 @@ describe('Código rules', () => {
     expect(run.land(11 + f.fall)).toBe(false);
     expect(run.combo).toBe(0);
     expect(run.hearts).toBe(MAX_HEARTS - 1);
+  });
+
+  it('plays in order of appearance: a newer enemy never overtakes the one ahead, even after the pace speeds up', () => {
+    const run = new CodigoRun(5, 'guitar');
+    run.begin(30, 0);
+    // Speed the pace up with quick clean kills, keeping the first enemy alive and falling slowly.
+    const old = run.spawn(0);
+    for (let i = 1; i <= 12; i++) {
+      const f = run.spawn(i);
+      run.kill(f.index, i + 0.05);
+    }
+    expect(run.fall).toBeLessThan(old.fall);
+    const fresh = run.spawn(13);
+    expect(fresh.spawnedAt + fresh.fall).toBeGreaterThanOrEqual(old.spawnedAt + old.fall + ARRIVAL_GAP - 1e-9);
+    for (let t = 13; t <= old.spawnedAt + old.fall; t += 0.1) expect(run.progress(fresh, t)).toBeLessThanOrEqual(run.progress(old, t));
   });
 
   it('adapts: a fast clean run falls faster, landings slow it down, always inside the band', () => {

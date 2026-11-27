@@ -14,7 +14,7 @@ import { generateTechniques } from './techniques';
 
 export { MAX_LEVEL, type GenerateOptions } from './common';
 export { generateChords, bassNotes, chordShape, CHORDS } from './chords';
-export { generateEar, earZone, earHint, earNotes, earBpm, earRhythm, earPhrases, type EarOptions, type EarPhrase, type EarHint, type EarNote } from './ear';
+export { generateEar, earZone, earHint, earNotes, earBpm, earPhrases, type EarOptions, type EarPhrase, type EarHint, type EarNote } from './ear';
 export { generateFrets, fretsZone } from './frets';
 export { generateFretboard, fretboardZone, fretboardAsk, fretboardMaxFret, fretboardAsksString, askedPositions, stringName, pcName, pcLetter, octaveOf, FRETBOARD_BPM, FRETBOARD_SPACING } from './fretboard';
 export { generateRhythm, rhythmBpm } from './rhythm';
@@ -85,7 +85,7 @@ const LEVELS: Partial<Record<SkillId, string[]>> = {
   ],
   ear: [
     'Dos notas: la tónica y otra', 'Tres notas, de grado en grado', 'Cuatro notas, de grado en grado', 'Saltos de tercera', 'Saltos de quinta y de octava',
-    'Frases con ritmo', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas', 'Frases rápidas',
+    'Sin pista: solo de oído', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas', 'Frases rápidas',
   ],
 };
 
@@ -112,7 +112,7 @@ const BASS_LEVELS: Partial<Record<SkillId, string[]>> = {
   ],
   ear: [
     'Dos notas graves: la tónica y otra', 'Tres notas, de grado en grado', 'Cuatro notas, de grado en grado', 'Saltos de tercera', 'Saltos de quinta y de octava',
-    'Frases con ritmo', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas (cinco notas)', 'Frases rápidas',
+    'Sin pista: solo de oído', 'Pentatónica completa, dos octavas', 'Escala mayor', 'Frases más largas (cinco notas)', 'Frases rápidas',
   ],
 };
 

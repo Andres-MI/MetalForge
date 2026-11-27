@@ -12,7 +12,7 @@
  * Levels (each adds ONE thing):
  *  1 two notes: the tonic and another one        2 three notes, step by step (neighbour notes)
  *  3 four notes, step by step                    4 thirds (a jump over one note of the scale)
- *  5 the fifth and the octave (big leaps)        6 a rhythm (notes of different length)
+ *  5 the fifth and the octave (big leaps)        6 no hint: by ear alone
  *  7 the whole pentatonic, two octaves           8 the major scale
  *  9 longer phrases (6 notes; 5 on a bass)       10 played faster (96 bpm)
  * Hint (`earHint`): levels 1-3 show the first note and the zone of the board, 4-5 only the first note, from 6 nothing.
@@ -35,22 +35,21 @@ interface EarSpec {
   notes: number;
   /** Notes of a phrase on a bass, when it differs. */
   bassNotes?: number;
-  rhythm: boolean;
   bpm: number;
   hint: EarHint;
 }
 
 const SPECS: EarSpec[] = [
-  { scale: 'pent-min', octaves: 1, top: 3, motion: 'two', notes: 2, rhythm: false, bpm: 60, hint: 'zone' },
-  { scale: 'pent-min', octaves: 1, top: 3, motion: 'steps', notes: 3, rhythm: false, bpm: 60, hint: 'zone' },
-  { scale: 'pent-min', octaves: 1, top: 4, motion: 'steps', notes: 4, rhythm: false, bpm: 60, hint: 'zone' },
-  { scale: 'pent-min', octaves: 1, top: 4, motion: 'thirds', notes: 4, rhythm: false, bpm: 60, hint: 'first' },
-  { scale: 'pent-min', octaves: 1, top: 5, motion: 'leaps', notes: 4, rhythm: false, bpm: 60, hint: 'first' },
-  { scale: 'pent-min', octaves: 1, top: 5, motion: 'leaps', notes: 4, rhythm: true, bpm: 60, hint: 'none' },
-  { scale: 'pent-min', octaves: 2, top: 10, motion: 'free', notes: 4, rhythm: true, bpm: 60, hint: 'none' },
-  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 4, rhythm: true, bpm: 60, hint: 'none' },
-  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 6, bassNotes: 5, rhythm: true, bpm: 60, hint: 'none' },
-  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 6, bassNotes: 5, rhythm: true, bpm: 96, hint: 'none' },
+  { scale: 'pent-min', octaves: 1, top: 3, motion: 'two', notes: 2, bpm: 60, hint: 'zone' },
+  { scale: 'pent-min', octaves: 1, top: 3, motion: 'steps', notes: 3, bpm: 60, hint: 'zone' },
+  { scale: 'pent-min', octaves: 1, top: 4, motion: 'steps', notes: 4, bpm: 60, hint: 'zone' },
+  { scale: 'pent-min', octaves: 1, top: 4, motion: 'thirds', notes: 4, bpm: 60, hint: 'first' },
+  { scale: 'pent-min', octaves: 1, top: 5, motion: 'leaps', notes: 4, bpm: 60, hint: 'first' },
+  { scale: 'pent-min', octaves: 1, top: 5, motion: 'leaps', notes: 4, bpm: 60, hint: 'none' },
+  { scale: 'pent-min', octaves: 2, top: 10, motion: 'free', notes: 4, bpm: 60, hint: 'none' },
+  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 4, bpm: 60, hint: 'none' },
+  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 6, bassNotes: 5, bpm: 60, hint: 'none' },
+  { scale: 'major', octaves: 1, top: 7, motion: 'free', notes: 6, bassNotes: 5, bpm: 96, hint: 'none' },
 ];
 
 /** A bass is played at 1/1.2 of the tempo: low notes take longer to recognise by ear too. */
@@ -121,11 +120,6 @@ export function earBpm(level: number, instrument: InstrumentId): number {
   return isBass(instrument) ? Math.round(s.bpm / EAR_BASS_FACTOR) : s.bpm;
 }
 
-/** Whether the phrases of a level have a rhythm (notes of different length). */
-export function earRhythm(level: number): boolean {
-  return specOf(level).rhythm;
-}
-
 // ---- phrase building (indices into the ladder) ----
 
 /** `cur + delta`, bounced back inside 0..top when it would leave the pool. Never equals `cur`. */
@@ -183,15 +177,6 @@ function buildPhrase(r: () => number, motion: Motion, n: number, top: number): n
   }
 }
 
-/** Lengths in beats: all equal when there is no rhythm; else a mix that always has at least two different values. */
-function durations(r: () => number, n: number, rhythm: boolean): number[] {
-  if (!rhythm) return Array.from({ length: n }, () => 1);
-  const choices = [0.5, 1, 1, 1.5, 2];
-  const d = Array.from({ length: n }, () => pick(r, choices));
-  if (new Set(d).size < 2) d[0] = d[0] === 0.5 ? 1.5 : 0.5;
-  return d;
-}
-
 export function generateEar(opts: EarOptions): Exercise {
   const level = clampLevel(opts.level);
   const spec = specOf(level);
@@ -199,7 +184,8 @@ export function generateEar(opts: EarOptions): Exercise {
   const byIdx = new Map(zone.map((z) => [z.idx, z]));
   const n = Math.max(EAR_MIN_NOTES, opts.notes ?? earNotes(level, opts.instrument));
   const phrases = Math.max(1, opts.phrases ?? Math.ceil((opts.length ?? DEFAULT_LENGTH) / n));
-  const r = makeRng(opts.seed, 71);
+  // The level goes into the salt: level 6 only removes the hint, and must not replay the phrases of level 5.
+  const r = makeRng(opts.seed, 71 + level);
   const prefix = `ear:${spec.scale}`;
 
   const targets: Target[] = [];
@@ -208,7 +194,7 @@ export function generateEar(opts: EarOptions): Exercise {
     let seq = buildPhrase(r, spec.motion, n, spec.top);
     for (let tries = 0; tries < 8 && seq.join() === previous && spec.top > 1; tries++) seq = buildPhrase(r, spec.motion, n, spec.top);
     previous = seq.join();
-    const beats = durations(r, n, spec.rhythm);
+    const beats = Array.from({ length: n }, () => 1);
     seq.forEach((idx, i) => {
       const note = byIdx.get(idx)!;
       targets.push({ itemId: `${prefix}:m${note.midi}`, kind: { type: 'note', midi: note.midi, pos: note.pos }, beats: beats[i], phrase: p });

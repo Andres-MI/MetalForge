@@ -190,7 +190,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   Sprites en `src/art/sprites-chords.ts`. `FakeControl.strum()` inyecta un rasgueo (cuerdas mudas, notas extrañas, fuerza).
   `fretboard/ask.ts` (texto de lo que se pide: nombre, cuerda/octava, `heardMessage`, `answersOf` = tonos que valen), `cartografo/map.ts` (`FretMap`: casillas reveladas,
   `mapLayout`: el mástil a 24 px por traste con filas de 13 px para seis cuerdas) y `codigo/` (Código: `state.ts` `CodigoRun` — enemigos que caen por carriles,
-  siempre manda el MÁS BAJO porque el Judge sin reloj espera los objetivos en orden de aparición, así que la nota de uno de arriba es una nota equivocada
+  se tocan en orden de aparición (el Judge sin reloj espera los objetivos en ese orden) y un enemigo nuevo nunca adelanta al de delante (`ARRIVAL_GAP`: llega al menos 0,5 s después), así que el más bajo es siempre el más antiguo, así que la nota de uno de arriba es una nota equivocada
   con aviso; `pace.ts` tiempo de caída adaptativo con la misma regla que Ninja; el nivel 10 «a tempo» se juega sin reloj en el arcade, `untimedWave`).
   Sprites en `src/art/sprites-fretboard.ts`; escenas `cartografo` y `codigo`.
   `strumming/` (Compás y Concierto): `pattern.ts` (lee el ejercicio: `strokesOf` con la flecha de cada golpe y el primero de su acorde, `segmentsOf`, `kickBeats`) y

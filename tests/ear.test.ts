@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earBpm, earHint, earNotes, earPhrases, earRhythm, earZone, generate, generateEar, levelLabel, MAX_LEVEL } from '../src/exercises';
+import { earBpm, earHint, earNotes, earPhrases, earZone, generate, generateEar, levelLabel, MAX_LEVEL } from '../src/exercises';
 import { INSTRUMENTS, midiAt, type InstrumentId } from '../src/model/instrument';
 import { runRobot } from './helpers/robot';
 
@@ -66,10 +66,10 @@ describe('ear generator', () => {
           expect(diffs(p.idx)).toContain(2);
         }
         for (const l of [5, 6]) for (const p of phrasesOf(instrument, l, seed).phrases) expect(Math.max(...diffs(p.idx)), `leap L${l}`).toBeGreaterThanOrEqual(3);
-        for (const l of [1, 2, 3, 4, 5]) for (const t of phrasesOf(instrument, l, seed).ex.targets) expect(t.beats).toBe(1);
-        for (const l of [6, 7, 8, 9, 10]) for (const p of phrasesOf(instrument, l, seed).phrases) expect(new Set(p.notes.map((n) => n.beats)).size, `rhythm L${l}`).toBeGreaterThanOrEqual(2);
+        // Ear training only: every note of every phrase has the same length, at every level.
+        for (const l of levels) for (const t of phrasesOf(instrument, l, seed).ex.targets) expect(t.beats).toBe(1);
       }
-    expect(levels.map(earRhythm)).toEqual([false, false, false, false, false, true, true, true, true, true]);
+    expect(levels.map(earHint)).toEqual(['zone', 'zone', 'zone', 'first', 'first', 'none', 'none', 'none', 'none', 'none']);
     expect(earZone('guitar', 7).length).toBe(11); // two octaves of the pentatonic
     expect(Math.max(...earZone('guitar', 7).map((z) => z.midi)) - Math.min(...earZone('guitar', 7).map((z) => z.midi))).toBe(24);
     expect(earZone('guitar', 6).length).toBe(6);
