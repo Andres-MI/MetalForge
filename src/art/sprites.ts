@@ -271,3 +271,5 @@ Object.assign(SPRITES, TECHNIQUES_SPRITES);
 // Eco and Contraseña (ear skill).
 import { EAR_SPRITES } from './sprites-ear';
 Object.assign(SPRITES, EAR_SPRITES);
+import { SONGS_SPRITES } from './sprites-songs';
+Object.assign(SPRITES, SONGS_SPRITES);

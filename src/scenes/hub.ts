@@ -13,6 +13,7 @@ import { hooks } from '../engine/hooks';
 import { GAMES, gameFor } from '../game/registry';
 import { star } from '../game/ui';
 import { paletteInt } from '../ui/palette';
+import { SongLibrary } from '../songs/library';
 import { clearFlow, startDailyReview } from './courseNav';
 import { fit } from './flow';
 import { HUB_GAMES, SHORT_LABEL, type HubGame } from './hubData';
@@ -57,6 +58,7 @@ export class HubScene extends Phaser.Scene {
   private flash: Phaser.Time.TimerEvent | null = null;
   private infos: CabInfo[] = [];
   private turboBest: TurboRecord | null = null;
+  private songCount = 0;
   private dueTotal = 0;
   private ready = false;
 
@@ -122,6 +124,8 @@ export class HubScene extends Phaser.Scene {
       const bestOf = (game: string | undefined) => (game ? bestFor(l.blob, game) : null);
       this.infos = HUB_GAMES.map((g) => {
         const mod = moduleOfCabinet(course, g.id);
+        // Songs are not part of the course: the machine is always lit.
+        if (g.id === 'songs') return { lit: true, due: 0, learn: null, practice: null };
         if (g.id === 'turbo') return { lit: l.state.modules.some((m) => m.unlocked && m.module.skill !== null), due: 0, learn: null, practice: null };
         const ms = l.state.modules.find((m) => m.module.id === mod?.id);
         const learn = mod?.steps.find((s): s is PlayStep => s.kind === 'learn');
@@ -133,6 +137,10 @@ export class HubScene extends Phaser.Scene {
         .filter((g) => g.mode === 'practice')
         .flatMap((g) => readTurbo(l.blob, g.id))
         .sort((a, b) => b.score - a.score)[0] ?? null;
+      void new SongLibrary(store.storage).list().then((songs) => {
+        this.songCount = songs.length;
+        if (this.scene.isActive() && this.ready) this.showInfo(HUB_GAMES[this.index], this.infos[this.index]);
+      });
       HUB_GAMES.forEach((game, i) => this.addCabinet(game, i));
       placeText(this.reviewBadge, W - 8, 8, this.dueTotal > 0 ? `Repaso: ${this.dueTotal} (R)` : 'Repaso al día', { color: this.dueTotal > 0 ? 'lime' : 'dim', align: 'right' });
       hooks.course = {
@@ -245,6 +253,10 @@ export class HubScene extends Phaser.Scene {
     this.stats.forEach((t) => placeText(t, 0, PANEL_Y + 45, '', {}));
     if (game.id === 'turbo') {
       placeText(this.stats[0], 12, PANEL_Y + 45, this.turboBest ? `Récord: ${this.turboBest.score} puntos · ${this.turboBest.rounds} rondas` : 'Todavía sin récord', { color: 'amber' });
+      return;
+    }
+    if (game.id === 'songs') {
+      placeText(this.stats[0], 12, PANEL_Y + 45, this.songCount ? `${this.songCount} canción${this.songCount === 1 ? '' : 'es'} en la biblioteca` : 'Aún sin canciones: carga un archivo', { color: 'rose' });
       return;
     }
     if (game.id === 'tuner') {

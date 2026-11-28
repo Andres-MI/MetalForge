@@ -512,6 +512,19 @@ export interface ContrasenaHook {
   over: boolean;
 }
 
+/** The song library scene (fase 10). */
+export interface SongsHook {
+  /** 'list' = browsing, 'confirm' = asking to delete the selected song, 'busy' = reading a file. */
+  mode: 'list' | 'confirm' | 'busy';
+  /** Songs shown, newest first. `best` = best whole-song round of any playable track (null when none). */
+  items: { id: string; title: string; artist: string; tracks: string[]; best: { stars: number; speed: number } | null }[];
+  selected: string | null;
+  /** Text of the message line ('' when none): import errors, confirmation, hints. */
+  message: string;
+  /** Heat map of the selected song for the instrument's suggested track: strength 0..1 per section, null = never played. */
+  heat: (number | null)[];
+}
+
 /** Profile access for automation: read, replace or clear the progress blob of the current instrument. */
 export interface ProgressHook {
   get(): Promise<unknown>;
@@ -578,6 +591,8 @@ export interface MetalforgeHooks {
   flow: FlowHook | null;
   placement: PlacementHook | null;
   progress: ProgressHook | null;
+  /** Song library and song player (fase 10). */
+  songs: SongsHook | null;
 }
 
 declare global {
@@ -620,6 +635,7 @@ export const hooks: MetalforgeHooks = {
   flow: null,
   placement: null,
   progress: null,
+  songs: null,
 };
 
 export function installHooks(): void {

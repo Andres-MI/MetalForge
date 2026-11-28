@@ -27,6 +27,7 @@ export const HUB_GAMES: HubGame[] = [
   { id: 'strum', title: 'Compás / Concierto', skill: 'Rasgueo con acordes', description: 'Rasguea el patrón y llena la sala.', accent: 'coral', icon: 'icon-strum' },
   { id: 'techniques', title: 'Diana / Cohete', skill: 'Bends, slides y ligados', description: 'Lleva tu tono hasta la línea o cruza la cueva.', accent: 'gold', icon: 'icon-rocket' },
   { id: 'ear', title: 'Eco / Contraseña', skill: 'Oído', description: 'Escucha la frase y repítela con tu instrumento.', accent: 'mint', icon: 'icon-ear' },
+  { id: 'songs', title: 'Canciones', skill: 'Tus archivos de Guitar Pro', description: 'Carga una canción y tócala con la banda.', scene: 'songs', accent: 'rose', icon: 'icon-songs' },
   { id: 'tuner', title: 'Afinador', skill: 'Herramienta', description: 'Afina cada cuerda con la aguja de cents.', scene: 'tuner', accent: 'magenta', icon: 'icon-fork' },
   { id: 'turbo', title: 'Turbo', skill: 'Velocidad', description: 'El tempo sube en bucle hasta que caigas.', scene: 'turbo', accent: 'amber', icon: 'icon-bolt' },
 ];
