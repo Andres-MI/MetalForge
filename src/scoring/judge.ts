@@ -137,6 +137,8 @@ export class Judge {
   private readonly hasChords: boolean;
   /** Chord targets AND attack targets in one exercise (strumming): the strings of a strum must not count as several attacks. */
   private readonly mixed: boolean;
+  /** Chord targets AND pitched notes in one timed exercise (a song): an onset opens a chord attempt only when a chord is nearer in time than a note. */
+  private readonly chordsAndNotes: boolean;
   private readonly attempts2 = new Map<number, TechniqueAttempt>();
   private readonly hasTechniques: boolean;
   private clock = -Infinity;
@@ -158,6 +160,7 @@ export class Judge {
     this.appeared = this.start;
     this.hasChords = exercise.targets.some((t) => t.kind.type === 'chord');
     this.mixed = this.hasChords && exercise.targets.some((t) => t.kind.type === 'attack');
+    this.chordsAndNotes = exercise.timed && this.hasChords && exercise.targets.some((t) => PITCHED.has(t.kind.type));
     this.hasTechniques = exercise.targets.some((t) => t.kind.type === 'technique');
   }
 
@@ -308,7 +311,7 @@ export class Judge {
     const sameStrum = (this.spectral || this.mixed) && this.attempts.some((a) => a.open && time - a.time < STRUM_MERGE);
     if (!sameStrum) {
       this.closeAttempts(out, true);
-      if (this.hasChords) this.attempts.push({ time, notes: [], open: true });
+      if (this.hasChords && this.opensChordAttempt(time)) this.attempts.push({ time, notes: [], open: true });
     }
     // Mixed exercises: the other strings of a strum already judged are not new attacks.
     if (sameStrum && this.mixed) return;
@@ -329,6 +332,18 @@ export class Judge {
       this.resolved(time);
       this.settle(i, 'hit', delta, out);
     }
+  }
+
+  /**
+   * Exercises with chords and notes together (songs): the note that follows an onset must reach the note targets, so an onset that
+   * is nearer to a note target than to a chord target does not collect notes as a strum. Without notes in the exercise it always does.
+   */
+  private opensChordAttempt(time: number): boolean {
+    if (!this.chordsAndNotes) return true;
+    const note = this.timedCandidates(time, (t) => PITCHED.has(t.kind.type))[0];
+    if (!note) return true;
+    const chord = this.timedCandidates(time, (t) => t.kind.type === 'chord')[0];
+    return !!chord && Math.abs(chord.delta) <= Math.abs(note.delta);
   }
 
   // ---- techniques ----

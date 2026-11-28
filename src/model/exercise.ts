@@ -13,7 +13,8 @@ export type SkillId =
   | 'strumming'
   | 'techniques'
   | 'ear'
-  | 'fretboard';
+  | 'fretboard'
+  | 'songs'; // a song converted from a file (src/songs): mixed targets, with a clock
 
 /** What the player must produce for one target. */
 export type TargetKind =
