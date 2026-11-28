@@ -500,7 +500,7 @@ export function warningsFor(track: SongTrack, inst: Instrument, shift: number, c
     out.push({
       kind: 'tuning',
       text,
-      detail: `Archivo: ${tuningText(track.tuning)}. Tu instrumento: ${tuningText(inst.openStrings)}. Afina como el archivo o toca las notas donde suenen igual: se oye el tono. Trastes del juego: los de tu afinación.`,
+      detail: `Archivo: ${tuningText(track.tuning)}. Tú: ${tuningText(inst.openStrings)}. Afina como el archivo o toca donde suene igual (se oye el tono); los trastes son los de tu afinación.`,
     });
   }
   if (track.capo > 0) {

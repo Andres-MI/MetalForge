@@ -266,14 +266,14 @@ export class SongScene extends Phaser.Scene {
     this.add2(drawText(this, 8, 24, fit(`${safeText(m.artist || 'Sin artista')} · ${INSTRUMENTS[this.instrument].label}`, W - 16), { color: 'dim' }));
     const g = this.add2(this.add.graphics());
     rows.forEach((r, i) => {
-      const y = 34 + i * 10;
+      const y = 36 + i * 9;
       const on = r.enabled?.() ?? true;
       const sel = i === this.row;
-      if (sel) panel(g, 6, y - 3, W - 12, 10, 'rose', 'deep', 0.9);
+      if (sel) panel(g, 6, y - 2, W - 12, 11, 'rose', 'deep', 0.9);
       this.add2(drawText(this, 12, y, r.label, { color: !on ? 'dim' : sel ? 'foam' : 'dim' }));
       this.add2(drawText(this, 120, y, `${sel && on ? '< ' : '  '}${fit(r.value(), 150)}${sel && on ? ' >' : ''}`, { color: !on ? 'dim' : sel ? 'rose' : 'foam' }));
     });
-    const by = 34 + rows.length * 10 + 3;
+    const by = 36 + rows.length * 9 + 4;
     const play = this.row === rows.length;
     if (play) panel(g, 6, by - 3, W - 12, 13, 'lime', 'deep', 0.9);
     this.add2(drawText(this, W / 2, by + 1, `TOCAR  ·  ${this.plan.counts.targets} notas  ·  ${this.plan.exercise.bpm} bpm`, { color: play ? 'lime' : 'foam', align: 'center' }));
