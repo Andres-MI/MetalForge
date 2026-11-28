@@ -16,6 +16,8 @@ export const PALETTE = {
   gold: '#ffd23d',
   mint: '#3dffa0',
   sky: '#8fd3ff',
+  // Songs cabinet (fase 10): a soft pink, apart from the saturated magenta.
+  rose: '#ff9ecb',
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

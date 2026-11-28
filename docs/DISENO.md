@@ -161,6 +161,35 @@ Reglas que el código hace cumplir (cada una tiene su prueba en `tests/`):
   menos de ~60 ms de un ligado, y un pull-off con mucho dedo puede contar como ataque: por eso un ligado hecho con púa se acepta pero no es limpio. Con guitarra real
   los números pueden ser peores (el sintetizador no tiene golpe del dedo, ni resonancias): pendiente de medir. El palm mute queda fuera.
 
+## Canciones (fase 10)
+
+Una máquina del salón, «Canciones», siempre encendida y fuera del curso: el jugador carga archivos de Guitar Pro (.gp, .gp3, .gp4, .gp5, .gpx; selector con la tecla A o
+arrastrando el archivo a la ventana) y los toca sobre la banda del propio archivo. El repositorio no lleva ninguna canción; las de prueba (`scripts/make-songs.ts`) son
+inventadas. Los archivos se guardan en el perfil (IndexedDB, hasta 8 MB por archivo y 60 canciones) y se borran con confirmación.
+
+- **Qué se puntúa.** Una pista se convierte en un `Exercise` con reloj (`src/songs/convert.ts`): nota suelta = `note` con el tono real (afinación + cejilla + traste); varias notas a la
+  vez = `chord` con la comprobación espectral (en el bajo solo la más grave: los acordes del bajo son notas una a una); ligado = `tie` no es objetivo nuevo; silencios no; notas
+  muertas se ignoran (no tienen tono y un ataque de más sería una nota suelta; las fantasma sí son notas); adornos (`grace`) se saltan; hammer-on, pull-off, slide con destino y bends
+  de medio tono o un tono (solo medio tono en el bajo) pasan a objetivos `technique` de la fase 9, con la nota de destino consumida. Un bend previo, un bend mayor, un slide sin
+  destino o un vibrato son solo la nota. Con «técnicas apagadas» (`techniques: false`) los destinos se tocan con púa.
+- **Tiempo.** Los repetidos se despliegan como los toca el sintetizador y el tempo del archivo se convierte a un eje de pulsos al tempo con el que empieza el tramo: `beat = segundos x bpm0 / 60`
+  y `bpm = bpm0 x velocidad`. Así el Judge y el reloj siguen teniendo un tempo constante aunque el archivo cambie de tempo, y el mismo compás tiene el mismo pulso a cualquier velocidad.
+- **Afinación e instrumento.** Se compara la afinación de la pista con la del jugador y se avisa en la pantalla de ajustes (tecla W: el aviso con su explicación). El juego oye el tono: las
+  notas se juzgan por su altura y los números de traste son los de la afinación del JUGADOR (se elige la cuerda a la misma altura que en el archivo y, si no existe, la posición más
+  cercana). Lo que el instrumento no puede dar (más grave que su cuerda más grave, más agudo que su último traste) es «imposible»: sale en gris y no entra en la puntuación; el aviso lo
+  cuenta. Una pista de guitarra en un bajo (o al revés) se mueve una octava cuando así cabe más. Las pistas de batería y las que no son de cuerdas no se ofrecen. Por defecto se elige la
+  pista que encaja con el instrumento.
+- **Secciones, velocidad y vueltas.** Los marcadores del archivo son las secciones (si no hay, bloques de 4 compases, de 8 en canciones de más de 48). Velocidad 50-100 % en pasos de 10.
+  «Bucle» ofrece otra vuelta al acabar la anterior (la pantalla de resultados de cada vuelta es la común) y «Subir velocidad» añade un 10 % tras una vuelta con 90 % o más.
+- **La banda.** Las pistas del archivo las sintetiza AlphaSynth (alphaTab) por adelantado y se reproducen en `GameClock.beat0Time`, el mismo instante que el metrónomo (por eso vale la
+  calibración de latencia). La pista del jugador va silenciada por defecto. La banda sale por los altavoces y el micrófono la oiría: se recomienda **auriculares** en la pantalla de
+  ajustes. La puerta de escucha NO se usa (descartaría también al jugador, y la banda suena todo el rato); el volumen de la banda va de 0 a 100 % y «sin banda» deja solo la cuenta atrás.
+  El metrónomo solo suena en la cuenta atrás cuando hay banda o el archivo cambia de tempo.
+- **Aprendizaje.** El dominio guarda cada nota por `song:<hash>t<pista>:m<compás>:n<orden>`; la biblioteca enseña la mejor vuelta por canción, pista y velocidad y un mapa de calor
+  por sección (las secciones flojas salen en magenta y la más floja se nombra). Los elementos `song:` no entran en el repaso diario del curso.
+- **Límites.** Notas a menos de ~0,14 s: el detector las separa mal (el aviso «notas muy seguidas» sugiere bajar la velocidad). Un acorde seguido de una nota muy cercana puede juzgarse
+  sin su comprobación espectral. Los archivos con audio incrustado o muy grandes no se aceptan.
+
 ## Etapa 2 (después del curso)
 
-Canciones importadas desde Guitar Pro, tocadas sobre la pista sintetizada del archivo.
+Más allá de las canciones: biblioteca compartida, tablaturas del jugador y modo banda con varios jugadores.

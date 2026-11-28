@@ -106,7 +106,7 @@ export class GameSession {
     this.tickMs = opts.tickMs ?? 30;
     // An input that can check chords makes the Judge wait for the strum events (see the Detector).
     this.spectralChords = typeof opts.input.setChordCandidates === 'function' && opts.exercise.targets.some((t) => t.kind.type === 'chord');
-    this.tracking = typeof opts.input.setTracking === 'function' && opts.exercise.skill === 'techniques';
+    this.tracking = typeof opts.input.setTracking === 'function' && (opts.exercise.skill === 'techniques' || opts.exercise.targets.some((t) => t.kind.type === 'technique'));
     this.judge = new Judge(opts.exercise, { startTime: 0, latencyOffset: this.latency, spectralChords: this.spectralChords });
     const sink = opts.clickSink ?? (opts.input.context ? new AudioClickSink(opts.input.context) : { click() {} });
     this.metronome = new Metronome(this.clock, sink, { volume: opts.metronome?.volume, muted: opts.metronome?.on === false });

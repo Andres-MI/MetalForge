@@ -166,7 +166,9 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
     const ideal = exercise.timed ? leadIn + ((t.beat ?? 0) * 60) / (exercise.bpm ?? 60) : clock;
     if (skipSet.has(i)) return;
     if (t.kind.type === 'technique') {
-      const spacing = exercise.timed ? (3 * 60) / (exercise.bpm ?? 60) : TECH_GAP;
+      // Songs: the next target may come soon after the move; the technique gets the time up to it.
+      const next = exercise.targets[i + 1]?.beat;
+      const spacing = exercise.timed ? (exercise.skill === 'songs' && next !== undefined ? ((next - (t.beat ?? 0)) * 60) / (exercise.bpm ?? 60) : (3 * 60) / (exercise.bpm ?? 60)) : TECH_GAP;
       const length = Math.min(1.5, spacing - 0.1);
       let at = (exercise.timed ? ideal : clock) + delay;
       if (wrongSet.has(i)) {
@@ -208,7 +210,7 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
       t.kind.type === 'note' ? [t.kind.midi] : t.kind.type === 'anyOf' || t.kind.type === 'chord' ? t.kind.midis : t.kind.type === 'technique' ? t.kind.path : [],
     ),
   );
-  if (exercise.skill === 'techniques') det.setTracking(true);
+  if (exercise.skill === 'techniques' || exercise.targets.some((t) => t.kind.type === 'technique')) det.setTracking(true);
   // Chords go through the spectral path, as in a GameSession: the detector checks the chord being waited for.
   const spectral = opts.spectralChords ?? true;
   const hasChords = exercise.targets.some((t) => t.kind.type === 'chord');

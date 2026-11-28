@@ -6,6 +6,8 @@ export interface JudgedHook {
   judgement: string;
   /** Milliseconds from the ideal moment, after the calibrated latency (positive = late). */
   deltaMs: number;
+  /** MIDI notes the detector reported for a wrong result, when the game says so (songs). */
+  heard?: number[];
 }
 
 export interface SaltoHook {
@@ -512,6 +514,55 @@ export interface ContrasenaHook {
   over: boolean;
 }
 
+/** The song library scene (fase 10). */
+export interface SongsHook {
+  /** 'list' = browsing, 'confirm' = asking to delete the selected song, 'busy' = reading a file. */
+  mode: 'list' | 'confirm' | 'busy';
+  /** Songs shown, newest first. `best` = best whole-song round of any playable track (null when none). */
+  items: { id: string; title: string; artist: string; tracks: string[]; best: { stars: number; speed: number } | null }[];
+  selected: string | null;
+  /** Text of the message line ('' when none): import errors, confirmation, hints. */
+  message: string;
+  /** Heat map of the selected song for the instrument's suggested track: strength 0..1 per section, null = never played. */
+  heat: (number | null)[];
+}
+
+/** The song player (fase 10): setup screen, loading and the round. */
+export interface SongHook {
+  stage: 'loading' | 'setup' | 'rendering' | 'play' | 'done' | 'error';
+  id: string;
+  title: string;
+  /** Options as chosen: track index and name, section (-1 = the whole song) and its name, speed 0.5..1, loop, climb, band volume 0..1, own track muted. */
+  track: number;
+  trackName: string;
+  tracks: string[];
+  section: number;
+  sectionName: string;
+  speed: number;
+  loop: boolean;
+  climb: boolean;
+  band: number;
+  muteTrack: boolean;
+  /** Texts of the warnings of the converted track (tuning, strings, capo, impossible notes...). */
+  warnings: string[];
+  /** Plan of the round about to be played / being played. */
+  plan: { targets: number; chords: number; techniques: number; impossible: number; dead: number; bpm: number; fromBar: number; toBar: number; bars: number; techniqueBeats: number[]; chordBeats: number[] } | null;
+  /** Laps played in this visit (the lap in play counts from 1) and the speed the next one will have. */
+  lap: number;
+  nextSpeed: number | null;
+  /** The band audio: milliseconds the render took, seconds of audio, loudest sample (0 = silent), muted midi channels and whether it was started (never with the fake input). */
+  audio: { renderMs: number; seconds: number; peak: number; muted: number[]; started: boolean } | null;
+  /** Round in play: beat now, current bar (1-based, playback order) and how many targets are resolved. */
+  beat: number;
+  bar: number;
+  resolved: number;
+  /** Texts on screen worth checking (header, count-in banner). */
+  banner: string;
+  /** Last finished lap. */
+  last: { accuracy: number; stars: number; speed: number; section: number } | null;
+  error: string;
+}
+
 /** Profile access for automation: read, replace or clear the progress blob of the current instrument. */
 export interface ProgressHook {
   get(): Promise<unknown>;
@@ -578,6 +629,9 @@ export interface MetalforgeHooks {
   flow: FlowHook | null;
   placement: PlacementHook | null;
   progress: ProgressHook | null;
+  /** Song library and song player (fase 10). */
+  songs: SongsHook | null;
+  song: SongHook | null;
 }
 
 declare global {
@@ -620,6 +674,8 @@ export const hooks: MetalforgeHooks = {
   flow: null,
   placement: null,
   progress: null,
+  songs: null,
+  song: null,
 };
 
 export function installHooks(): void {

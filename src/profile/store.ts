@@ -49,7 +49,8 @@ export function sanitizeProfile(raw: unknown): Profile {
 export class ProfileStore {
   private current: Profile = structuredClone(DEFAULT_PROFILE);
 
-  constructor(private readonly storage: KeyValueStorage) {}
+  /** The raw storage, for what is not profile or progress (the song library keeps its files here). */
+  constructor(readonly storage: KeyValueStorage) {}
 
   /** The profile as last loaded or saved; scenes read this synchronously after `load()`. */
   get profile(): Profile {
