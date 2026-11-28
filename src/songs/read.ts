@@ -106,6 +106,8 @@ function finish(score: AlphaScore, id: string): LoadedSong {
       scoreIndex: mb.index,
       startSec: tickToSec(p.start),
       endSec: tickToSec(p.end),
+      startTick: p.start,
+      endTick: p.end,
       tempo: segments[segmentAt(p.start)].bpm,
       num: mb.timeSignatureNumerator,
       den: mb.timeSignatureDenominator,
@@ -174,6 +176,7 @@ function finish(score: AlphaScore, id: string): LoadedSong {
       beats,
       tempos: segments.map((s, i) => ({ sec: secAtSegment[i], bpm: s.bpm })),
       seconds: bars.length ? bars[bars.length - 1].endSec : 0,
+      tickShift: midi.tickShift,
     },
   };
 }

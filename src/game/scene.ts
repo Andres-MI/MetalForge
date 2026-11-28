@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { hooks } from '../engine/hooks';
 import { setEnergy } from '../engine/kit';
+import type { PaletteKey } from '../ui/palette';
 import type { GameSceneData } from './types';
 import type { GameSession } from './session';
 
@@ -14,6 +15,19 @@ export interface ArcadeResults {
   newBest: boolean;
 }
 
+/** A song round (fase 10): the results scene shows the song instead of a level and offers the song's own buttons. */
+export interface SongResults {
+  /** Title of the song (second line of the header). */
+  title: string;
+  /** What was played: "Estribillo - 80 %". */
+  detail: string;
+  accent: PaletteKey;
+  /** One line under the stars (e.g. the speed the next lap will have). */
+  note?: string;
+  /** Buttons in order; `repeat` also answers the R key. `run` gets the results scene to navigate from. */
+  buttons: { id: 'repeat' | 'setup' | 'library' | 'hub'; label: string; run: (scene: Phaser.Scene) => void }[];
+}
+
 /** Data the shared results scene receives. */
 export interface ResultsData {
   params: GameSceneData['params'];
@@ -23,6 +37,8 @@ export interface ResultsData {
   summary: NonNullable<GameSession['summary']>;
   /** Only arcade games; results without it look exactly as before. */
   arcade?: ArcadeResults;
+  /** Only song rounds: no level, no course step; the buttons are the song's. */
+  song?: SongResults;
 }
 
 /** Mirrors a summary into `window.__metalforge.results`. */
@@ -66,6 +82,8 @@ export interface BeginOptions {
    * energy, handles Esc and closes the input on shutdown.
    */
   manual?: boolean;
+  /** Scene Esc goes to. Default 'hub'. */
+  escScene?: string;
 }
 
 /**
@@ -104,7 +122,7 @@ export function beginGame(scene: Phaser.Scene, data: GameSceneData, opts: BeginO
     if (l) hooks.audio = { lagMs: l.lag * 1000, baseLatencyMs: l.base * 1000, outputLatencyMs: l.output * 1000, captureStart: session.input.captureStart() };
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, decay);
-  scene.input.keyboard?.on('keydown-ESC', () => scene.scene.start('hub'));
+  scene.input.keyboard?.on('keydown-ESC', () => scene.scene.start(opts.escScene ?? 'hub'));
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
     offs.forEach((f) => f());
     scene.events.off(Phaser.Scenes.Events.UPDATE, decay);

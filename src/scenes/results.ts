@@ -10,6 +10,7 @@ import { fmtMs, panel, star, STAR_SIZE } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { load, recordLevel } from '../course/service';
 import { completePhase, isFlowResult, startStep } from './courseNav';
+import { fit } from './flow';
 
 const BTN_H = 20;
 const BTN_Y = 146;
@@ -31,7 +32,7 @@ export class ResultsScene extends Phaser.Scene {
 
   create(data: ResultsData): void {
     // A round of a running flow (boss, review, Turbo) goes on to its bridge screen instead.
-    if (isFlowResult(this, data)) {
+    if (!data.song && isFlowResult(this, data)) {
       addBackground(this);
       void completePhase(this, data);
       return;
@@ -42,10 +43,11 @@ export class ResultsScene extends Phaser.Scene {
     this.buttons = [];
     this.index = 0;
     const s = data.summary;
-    const def = GAMES[data.params.gameId];
+    const def = data.song ? undefined : GAMES[data.params.gameId];
+    const accent: PaletteKey = data.song?.accent ?? def!.accent;
 
-    drawText(this, W / 2, 8, 'RESULTADOS', { scale: 2, color: def.accent, align: 'center' });
-    drawText(this, W / 2, 26, `${def.title} · Nivel ${data.level} · ${levelLabel(data.skill, data.level, profileStore(this).profile.instrument ?? 'guitar')}`, { color: 'dim', align: 'center' });
+    drawText(this, W / 2, 8, 'RESULTADOS', { scale: 2, color: accent, align: 'center' });
+    drawText(this, W / 2, 26, data.song ? fit(`${data.song.title} · ${data.song.detail}`, W - 16) : `${def!.title} · Nivel ${data.level} · ${levelLabel(data.skill, data.level, profileStore(this).profile.instrument ?? 'guitar')}`, { color: 'dim', align: 'center' });
 
     // Stars appear one after another.
     const sg = this.add.graphics();
@@ -109,6 +111,10 @@ export class ResultsScene extends Phaser.Scene {
 
   /** Saves the stars of the level, shows what it opened and builds the buttons (with the next course step). */
   private async finish(data: ResultsData): Promise<void> {
+    if (data.song) {
+      this.songButtons(data.song);
+      return;
+    }
     const store = profileStore(this);
     let change: Awaited<ReturnType<typeof recordLevel>> | null = null;
     try {
@@ -137,6 +143,17 @@ export class ResultsScene extends Phaser.Scene {
     if (next) this.buttons.push({ id: 'step', label: 'Sig. paso', enabled: true, act: () => void this.goStep(next.moduleId, next.stepId) });
     this.buttons.push({ id: 'hub', label: 'Salón', enabled: true, act: () => this.scene.start('hub') });
     if (next) placeText(this.hint, W / 2, H - 10, `P siguiente paso: ${next.label}`, { color: 'cyan', align: 'center' });
+    this.layoutButtons();
+  }
+
+  /** Song rounds: the buttons are the song's, nothing is recorded in the course. */
+  private songButtons(song: NonNullable<ResultsData['song']>): void {
+    this.buttons = song.buttons.map((b) => ({ id: b.id, label: b.label, enabled: true, act: () => b.run(this) }));
+    if (song.note) placeText(this.hint, W / 2, H - 10, song.note, { color: 'cyan', align: 'center' });
+    this.layoutButtons();
+  }
+
+  private layoutButtons(): void {
     const n = this.buttons.length;
     const bw = Math.floor((W - 16 - (n - 1) * BTN_GAP) / n);
     const bx0 = Math.round((W - (n * bw + (n - 1) * BTN_GAP)) / 2);

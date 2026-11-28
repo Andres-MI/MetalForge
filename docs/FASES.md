@@ -219,7 +219,7 @@ Una sesión por pareja, con la misma plantilla que las fases 3 a 7:
 - **Eco y Contraseña** — frases generadas dentro de una escala y reproducidas con `src/synth`.
 - **Cartógrafo y Código** — nombres de notas; aceptar cualquier octava salvo que se pida la cuerda.
 
-## Fase 10 — Canciones
+## Fase 10 — Canciones (hecha: hito 1 importar, hito 2 biblioteca, hito 3 jugar)
 
 ```text
 Añade canciones desde archivos Guitar Pro con alphaTab: convertir la pista elegida en un Exercise con

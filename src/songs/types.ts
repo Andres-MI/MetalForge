@@ -53,6 +53,9 @@ export interface SongBar {
   scoreIndex: number;
   startSec: number;
   endSec: number;
+  /** The same bar in MIDI ticks of the synthesizer's file (960 per quarter note): what a playback range is made of. */
+  startTick: number;
+  endTick: number;
   /** Tempo at the start of the bar (quarter-note bpm). */
   tempo: number;
   num: number;
@@ -94,6 +97,8 @@ export interface SongData {
   tempos: { sec: number; bpm: number }[];
   /** Total length in seconds at 100 % speed. */
   seconds: number;
+  /** Ticks the synthesizer shifts the whole file by (grace notes before the first beat); added to a tick range. */
+  tickShift: number;
 }
 
 /** A named run of bars the player can pick and loop. `to` is exclusive. */

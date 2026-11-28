@@ -500,11 +500,11 @@ export function warningsFor(track: SongTrack, inst: Instrument, shift: number, c
     out.push({
       kind: 'tuning',
       text,
-      detail: `El archivo afina ${tuningText(track.tuning)}; tu instrumento ${tuningText(inst.openStrings)}. Afina como el archivo para tocar las mismas posiciones, o toca esas notas donde suenen igual: el juego oye el tono. Los números de traste del juego son los de TU afinación.`,
+      detail: `Archivo: ${tuningText(track.tuning)}. Tu instrumento: ${tuningText(inst.openStrings)}. Afina como el archivo o toca las notas donde suenen igual: se oye el tono. Trastes del juego: los de tu afinación.`,
     });
   }
   if (track.capo > 0) {
-    out.push({ kind: 'capo', text: `La pista usa cejilla en el traste ${track.capo}`, detail: `Las notas que oye el juego son las que suenan con la cejilla. Los números de traste del juego cuentan desde la cejuela, sin cejilla (o pon la cejilla y réstala).` });
+    out.push({ kind: 'capo', text: `La pista usa cejilla en el traste ${track.capo}`, detail: `El juego oye las notas con cejilla. Sus trastes cuentan desde la cejuela: sin cejilla, o pon la cejilla y réstala.` });
   }
   if (shift !== 0) {
     out.push({

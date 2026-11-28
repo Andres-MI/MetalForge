@@ -134,6 +134,17 @@ Con reloj (niveles 7+) coloca los tiros con `session.beat()`. Reglas en `src/gam
 - Probar: `fake.pluck(midi)` + `fake.advance(s)`; `__metalforge.eco` y `__metalforge.contrasena` dan fase (`listen`/`repeat`|`turn`...), `listenUntil` (cuándo se abre la puerta), `ignored` (ataques descartados por la puerta) y,
   en Contraseña, ritmo adaptativo, tiempo restante y cartel. Ver `scripts/ear-fake.cjs`.
 
+## Canciones (escena `song`, no es un juego del registro)
+
+- Una canción NO está en `GAMES` (no entra en el curso, en Turbo ni en el repaso): `convertSong` (`src/songs/convert.ts`) da un `Exercise` con `skill: 'songs'`, reloj y objetivos mezclados
+  (`note`, `chord`, `technique`); el `Judge` acepta esa mezcla (un ataque más cercano a una nota que a un acorde no abre un rasgueo) y `GameSession` pide el seguimiento de tono si hay
+  objetivos `technique`.
+- La escena `song` usa `openSession` + `beginGame(..., { manual: true, escScene: 'songs' })` y abre `results` con `ResultsData.song` (título, botones propios; no registra nivel ni paso de curso).
+  Una vuelta = una sesión nueva (`openSession` otra vez); la banda se renderiza una vez por (sección, velocidad, pista silenciada) y se reutiliza.
+- La banda (`src/songs/synth.ts`) empieza en `session.clock.beat0Time` con `playBacking`; con la entrada falsa se renderiza igual (los ganchos dicen pico y duración) pero no se reproduce.
+- Probar: `fake.play()` toca la canción entera (notas, acordes y técnicas); UNA sola llamada a `play` por vuelta (inyecta todos los eventos), después solo `advanceToBeat`. Ganchos:
+  `__metalforge.songs` (biblioteca) y `__metalforge.song` (ajustes, plan, banda, vuelta, velocidad de la siguiente). Ver `scripts/songs-fake.cjs` y `scripts/songs-audio.cjs`.
+
 ## Puerta de escucha (el juego no se oye a sí mismo)
 
 Todo sonido que el JUEGO hace salir por los altavoces (frases de Eco y Contraseña, tecla H en Luciérnagas, Escalada, Torre y Forja, «oír la escala») puede volver por el micrófono. `GameSession.gate` (`src/game/listenGate.ts`)

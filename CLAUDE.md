@@ -53,6 +53,13 @@ de construcción y sus prompts en `docs/FASES.md`.
   toques mientras tanto ni en el margen de cola, nota equivocada marcada y frase repetida desde ella, tecla H, ronda perfecta, pistas de los niveles 4 y 7) y
   Contraseña (el guardián habla y no cuenta lo que toques, puerta limpia, con tropiezo, con ayuda (H), tres errores atascan, partida perfecta de 9 puertas con
   frases que se alargan, en silencio → reinicio más lento → resultados); sale con código 1 si algo falla; capturas `test-results/ear-*`
+- `node scripts/songs-fake.cjs [url] [guitar|bass4|bass5]` — canciones de punta a punta con la entrada falsa: genera en el momento archivos .gp inventados (`scripts/make-songs.ts`,
+  alphaTex exportado con el exportador de alphaTab), los carga por el selector de archivo de la biblioteca y comprueba errores (no es Guitar Pro, solo batería), biblioteca, ajustes, banda
+  (pico del audio, pista silenciada, SoundFont servido desde el propio sitio, alphaTab solo al cargar), vuelta perfecta, 150 ms tarde, sección en bucle con subida de velocidad
+  (60 -> 70 -> 80 %, sin subir tras una vuelta mala), pista con otra afinación (aviso e imposibles fuera de la puntuación), mapa de calor y borrar; sale con código 1 si algo falla;
+  capturas `test-results/songs-<instrumento>-*`. Servidor: `npx vite --port 5199 --strictPort`
+- `npx tsx scripts/make-songs-wav.ts <wav> [instrumento]` + `node scripts/songs-audio.cjs <wav> [url] [instrumento]` — la Intro de Faro con audio real: el WAV es el micrófono, el
+  AudioContext y el detector son los reales y la banda se reproduce en `beat0Time` (16/16 y 24/24 notas a tiempo, desvío medio de +15 a +19 ms sin calibrar)
 - `node scripts/keys-rapid.cjs [url]` — ráfagas de teclas sin pausa en el salón y el selector de nivel: cada pulsación
   debe contar exactamente una vez
 - `npx tsx scripts/make-calibration-wav.ts <wav> [lagMs]` y `node scripts/calibrate.cjs <wav> [url] [etiqueta]` — WAV de
@@ -100,7 +107,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `judged`, `results` (con `arcade` en los arcades), `salto`, `fireflies`, `ninja`, `telar`, `portero`, `climb`, `tower`,
   `calibration`, `audio`, `forge`, `wizard`, `cartografo`, `codigo`, `compas`, `concierto`, `diana`, `cohete`, `eco`, `contrasena`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
-  de la lista de `hubData.ts`: once máquinas a 28 px de paso, cada una con su acento —los cuatro nuevos son `coral`, `gold`, `mint` y `sky`, añadidos a
+  de la lista de `hubData.ts`: doce máquinas a 26 px de paso (la de Canciones, `rose`, siempre encendida y sin módulo), cada una con su acento —los cuatro nuevos son `coral`, `gold`, `mint` y `sky`, añadidos a
   la paleta y a `ACCENTS` de `textures.ts`; Turbo repite el ámbar de Forja—; con más de ~13 habría que desplazar con cámara o poner dos filas), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
   Curso: `course` (tecla U: módulos y pasos; seis filas visibles y desplazamiento con rótulo «↑ 5-10/10»), `flow` (tarjeta, puente entre rondas y resultado combinado de un jefe, un repaso o Turbo),
@@ -112,6 +119,18 @@ de construcción y sus prompts en `docs/FASES.md`.
   `cartografo`/`codigo` (notas del mástil), `compas`/`concierto` (rasgueo; `strummingDraw.ts`: `StrokeLane` = el patrón como carril de flechas hacia la línea de golpeo, flechas guía y
   tablatura de bajo), `diana`/`cohete` (técnicas: la curva de tu tono contra la línea a alcanzar / la nave de la cueva) y `eco`/`contrasena` (oído; `earDraw.ts` dibuja el
   mástil pequeño de la pista). Una escena nueva se registra en `main.ts`.
+- `src/songs/` — canciones desde Guitar Pro (fase 10). `read.ts` y `synth.ts` son los ÚNICOS módulos que importan `@coderline/alphatab` (versión 1.9.0 fijada); las escenas los cargan con
+  `import()` (alphaTab es un trozo aparte de 1,2 MB, 310 kB gzip, y el SoundFont `sonivox.sf2` de 1,3 MB lo copia Vite del paquete y se sirve desde el propio sitio: nada de CDN). `types.ts`
+  = datos planos (`SongData`: compases con segundos y ticks, pistas, pulsos por pista, tempos; repeticiones desplegadas como las toca el sintetizador). `read.ts` (`readFile`, `readTex`,
+  `exportGp`; el exportador de alphaTab solo escribe .gp, no GP5) aplana el `Score`; `convert.ts` (puro) = `convertSong(data, { track, instrument, fromBar, toBar, speed })` -> `SongPlan`
+  (`Exercise` con reloj, notas del dibujo incluidas las imposibles y las muertas, compases, avisos de afinación/cuerdas/cejilla/octava/imposibles/rápidas/técnicas; reglas y decisiones en
+  la cabecera: ligados y silencios no son objetivos, notas muertas ignoradas, bends, slides y ligados = técnicas, notas que el instrumento no da = fuera de la puntuación; itemIds
+  `song:<hash>t<pista>:m<compás>:n<orden>`), `sectionsOf`, `suggestTrack`, `chordNameOf`. `library.ts` (puro) guarda los archivos y su `SongMeta` en el almacén del perfil (`ProfileStore.storage`; límite
+  8 MB y 60 canciones), `progress.ts` (puro) la mejor vuelta por canción+pista+velocidad (`songBest` en el blob de progreso) y el mapa de calor por sección (`heatOf`, desde el dominio), `importer.ts`
+  carga un archivo con mensajes claros, `layout.ts` (puro) la geometría de la vista de notas, `synth.ts` renderiza la banda por adelantado con AlphaSynth (salida nula, `exportAudio`, tempo MIDI escalado
+  para la velocidad, canal de la pista del jugador a volumen 0; por debajo de 44,1 kHz el sintetizador de alphaTab devuelve muestras infinitas, así que renderiza siempre a >= 44,1 kHz) y la
+  reproduce en `beat0Time` (`playBacking`). Escenas: `songs` (biblioteca: lista, A añadir / arrastrar y soltar, Supr borrar con confirmación, mapa de secciones) y `song` (ajustes, banda, vista de
+  tablatura con notas que se acercan, vueltas; resultados por `ResultsData.song`). Las canciones no están en `GAMES`: no entran en el curso, Turbo ni el repaso. Ganchos `songs` y `song`.
 - `src/profile/` — perfil en IndexedDB tras la interfaz `KeyValueStorage` (`store.ts`; `idb.ts` real, `memory.ts`
   falsa para pruebas): instrumento, ajustes y un blob de progreso opaco por instrumento.
 - `src/ui/` — `palette.ts` es la única fuente de colores (claves + `paletteInt`); `style.css` centra el lienzo.
@@ -137,7 +156,7 @@ de construcción y sus prompts en `docs/FASES.md`.
 - `src/scoring/` — `Judge`: consume `DetectorEvent` y un `Exercise` y da un `TargetResult` por objetivo (con
   ventanas acierto/pronto/tarde, más anchas en bajo, recortadas por ejercicio a 0,3 y 0,6 veces el hueco mínimo entre notas, con suelo 0,04 s: `clampWindows`). Los acordes pasan por `ChordVerifier`: con `spectralChords` el Judge
   espera el evento `strum` y `spectralChordVerifier` lo lee (todas las notas del acorde presentes y ninguna contradictoria;
-  `ScoredTarget.chord` trae `missing`, `contradicted` y `cleanliness`); sin `strum` cae al verificador por tono.
+  `ScoredTarget.chord` trae `missing`, `contradicted` y `cleanliness`); sin `strum` cae al verificador por tono. En un ejercicio con acordes Y notas (canciones, `skill: 'songs'`) un ataque más cercano en el tiempo a una nota que a un acorde no abre rasgueo (`opensChordAttempt`), para que la nota que sigue llegue a su objetivo.
   `chordSet.ts` deriva de la lista de acordes las notas contradictorias; umbrales en `CHORD_THRESHOLDS`. `summarize` da precisión, tendencia y estrellas (0 si casi no se tocó; 2 exigen limpieza ≥ 0,75 y precisión ≥ 0,7, 3 limpieza ≥ 0,9; las notas de más restan con tope).
 - `src/course/` — el curso como datos, puro y probado en `tests/course.test.ts`: `data.ts` (módulos de guitarra y de bajo con sus pasos
   aprender/practicar/repasar/jefe, qué abre cada uno y las pruebas del sondeo), `blob.ts` (lo que el curso guarda en el blob de progreso:
@@ -163,7 +182,7 @@ de construcción y sus prompts en `docs/FASES.md`.
 - `src/progress/` — dominio por `itemId` con repetición espaciada (`updateMastery`: una actualización por itemId y ronda; `pickForReview`,
   `toJSON`/`fromJSON`). El tiempo se inyecta; el guardado es de `src/profile/`.
 - `src/game/` — motor de juego común (guía en `docs/JUEGOS.md`): `GameClock` (tiempo del AudioContext), `Metronome`,
-  `GameSession` (entrada + reloj + `Exercise` + `Judge`, eventos tipados, guarda el dominio; con acordes pasa al detector las notas del acorde actual con `setChordCandidates`), `FakeInput`/`playFake` (`fakeChord` = rasgueo con evento `strum`)
+  `GameSession` (entrada + reloj + `Exercise` + `Judge`, eventos tipados, pide el seguimiento de tono si hay objetivos `technique`, guarda el dominio; con acordes pasa al detector las notas del acorde actual con `setChordCandidates`), `FakeInput`/`playFake` (`fakeChord` = rasgueo con evento `strum`)
   (sesiones sin audio), `launchGame`/`beginGame` (arranque y cierre de un juego), `registry.ts` (lista de juegos),
   matemática de calibración. Un minijuego nuevo es solo una escena que recibe `GameSceneData`.
   `salto/` guarda las reglas puras del arcade de ritmo: `state.ts` (`SaltoRun`: puntos, racha, corazones, rondas y

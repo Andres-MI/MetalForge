@@ -248,7 +248,7 @@ export class SongsScene extends Phaser.Scene {
         g.fillStyle(paletteInt(c), h.strength === null ? 0.35 : 1).fillRect(x, detailY + 21, 10, 7);
       });
       const weak = weakest(this.heat);
-      add(drawText(this, W - 8, detailY + 11, best ? `mejor: ${Math.round(best.speed * 100)} %` : 'sin tocar', { color: best ? 'amber' : 'dim', align: 'right' }));
+      add(drawText(this, W - 8, detailY + 11, best ? `mejor vuelta a ${Math.round(best.speed * 100)} %` : 'sin tocar', { color: best ? 'amber' : 'dim', align: 'right' }));
       if (weak) add(drawText(this, 8 + n * 12 + 2, detailY + 21, fit(`flojo: ${safeText(weak.name)}`, W - 24 - n * 12), { color: 'magenta' }));
     }
 
