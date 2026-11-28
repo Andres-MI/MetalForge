@@ -75,7 +75,7 @@ describe('4. Aprender se aprueba con 2 estrellas en su último nivel', () => {
 
 import { generate as gen } from '../src/exercises';
 import { GAMES } from '../src/game/registry';
-import { DAY_MS, currentStrength, emptyMastery, updateMastery, type Mastery } from '../src/progress';
+import { DAY_MS, emptyMastery, updateMastery, type Mastery } from '../src/progress';
 import { isLegacyItemId, planReview } from '../src/course/review';
 import type { SkillId } from '../src/model/exercise';
 import { reviewFlow } from '../src/course/flow';
@@ -175,5 +175,50 @@ describe('2. repaso diario: toda habilidad con elementos flojos sale con regular
       const have = new Set(ex.targets.map((t) => t.itemId));
       expect(r.items.filter((id) => have.has(id)).length).toBe(r.covered);
     });
+  });
+});
+
+// ---- 3. bombo del bajo -----------------------------------------------------------------------------------------------------
+
+import { runRobot } from './helpers/robot';
+import { ListenGate } from '../src/game/listenGate';
+import { echoKick, KICK_MIDI } from '../src/game/strumming/kick';
+
+describe('3. el bombo del bajo no cuenta como nota del jugador (puerta de escucha con eco, sin comerse sus notas)', () => {
+  const tally = (results: { judgement: string }[]) => {
+    const t: Record<string, number> = {};
+    for (const r of results) t[r.judgement] = (t[r.judgement] ?? 0) + 1;
+    return t;
+  };
+  for (const inst of ['bass4', 'bass5'] as InstrumentId[])
+    for (const level of [1, 3, 7, 10]) {
+      it(`${inst} nivel ${level}: el bombo solo (a todo volumen) da 'wrong' sin filtro y ninguno con él; tocando a la vez que el bombo (al volumen del juego) se acierta más del 95 %`, () => {
+        const ex = gen('strumming', { instrument: inst, level, seed: 1, length: 8 });
+        const raw = runRobot(ex, { skipRate: 1, kick: 'raw', kickGain: 1 });
+        expect(tally(raw.results).wrong ?? 0, 'sin filtro').toBeGreaterThan(0);
+        const quiet = runRobot(ex, { skipRate: 1, kick: 'filtered', kickGain: 1 });
+        expect(tally(quiet.results).wrong ?? 0, 'solo bombo, con filtro').toBe(0);
+        expect(quiet.summary.strays).toBe(0);
+
+        const played = runRobot(ex, { kick: 'filtered' });
+        const ok = played.results.filter((r) => r.judgement === 'hit' || r.judgement === 'early' || r.judgement === 'late').length;
+        expect(ok / ex.targets.length, `acertadas ${ok}/${ex.targets.length}`).toBeGreaterThan(0.95);
+        const free = runRobot(ex, {});
+        const okFree = free.results.filter((r) => r.judgement === 'hit' || r.judgement === 'early' || r.judgement === 'late').length;
+        expect(ok, 'con bombo no pierde notas respecto a sin bombo').toBeGreaterThanOrEqual(okFree - 1);
+      });
+    }
+
+  it('el eco solo quita notas con el tono del bombo dentro de su golpe: lo demás pasa, y un tono esperado igual al del bombo nunca se filtra', () => {
+    const gate = new ListenGate();
+    echoKick(gate, { ...gen('strumming', { instrument: 'bass4', level: 1, seed: 1, length: 1 }), bpm: 60 }, 10, 0.05);
+    const note = (time: number, midi: number) => ({ type: 'note' as const, time, emittedAt: time + 0.1, freq: 50, midi, clarity: 0.9 });
+    const kept = gate.filter([note(10.06, KICK_MIDI), note(10.06, 35), note(12.07, KICK_MIDI), note(11.0, KICK_MIDI), { type: 'onset', time: 10.06, rms: 0.5 }]);
+    expect(kept.map((e) => (e.type === 'note' ? e.midi : 'onset'))).toEqual([35, KICK_MIDI, 'onset']);
+    expect(gate.echoed).toBe(2);
+    const g2 = new ListenGate();
+    const ex2 = gen('strumming', { instrument: 'bass4', level: 1, seed: 1, length: 1 });
+    echoKick(g2, { ...ex2, targets: [{ itemId: 'x', beat: 0, kind: { type: 'note', midi: KICK_MIDI } }] }, 0, 0);
+    expect(g2.filter([note(0.01, KICK_MIDI)])).toHaveLength(1);
   });
 });

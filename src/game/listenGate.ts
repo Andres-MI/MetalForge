@@ -19,13 +19,27 @@ export interface Deafen {
   tail?: number;
 }
 
+/** A sound of the game that the player plays over (a kick drum): only the events `match` accepts inside its span are dropped. */
+export interface Echo {
+  from: number;
+  to: number;
+  match: (e: DetectorEvent) => boolean;
+}
+
 export class ListenGate {
   private spans: { from: number; to: number }[] = [];
+  private echoes: Echo[] = [];
   private _dropped = 0;
+  private _echoed = 0;
 
   /** Attacks (onsets) dropped so far, for diagnostics and the browser hooks. */
   get dropped(): number {
     return this._dropped;
+  }
+
+  /** Events dropped because they were the echo of a sound the player plays over (the kick), for diagnostics and the browser hooks. */
+  get echoed(): number {
+    return this._echoed;
   }
 
   /** End of the last gated interval (-Infinity when none): from then on the player may play. */
@@ -44,6 +58,16 @@ export class ListenGate {
     return to;
   }
 
+  /**
+   * Registers the sound of the game that the player plays AT THE SAME TIME (the kick drum of the bass games): unlike `deafen`
+   * the gate stays open, and only the detector events `match` recognises as that sound (its own pitch) are dropped inside
+   * [from, to]; the player's notes in the same beat go through. Several echoes may be registered (one per kick).
+   */
+  echo(from: number, to: number, match: (e: DetectorEvent) => boolean): void {
+    this.echoes.push({ from, to, match });
+    if (this.echoes.length > 200) this.echoes = this.echoes.slice(-100);
+  }
+
   /** True when a sound of the game covers this context time. */
   isDeaf(time: number): boolean {
     return this.spans.some((s) => time >= s.from && time <= s.to);
@@ -56,17 +80,20 @@ export class ListenGate {
 
   /** The events that happened outside every gated interval. Counts the attacks it drops. */
   filter(events: DetectorEvent[]): DetectorEvent[] {
-    if (!this.spans.length) return events;
+    if (!this.spans.length && !this.echoes.length) return events;
     const kept: DetectorEvent[] = [];
     for (const e of events) {
-      if (!this.isDeaf(e.time)) kept.push(e);
-      else if (e.type === 'onset') this._dropped++;
+      if (this.isDeaf(e.time)) {
+        if (e.type === 'onset') this._dropped++;
+      } else if (this.echoes.some((x) => e.time >= x.from && e.time <= x.to && x.match(e))) this._echoed++;
+      else kept.push(e);
     }
     return kept;
   }
 
   clear(): void {
     this.spans = [];
+    this.echoes = [];
   }
 }
 
