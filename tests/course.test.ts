@@ -146,7 +146,7 @@ describe('desbloqueo y progreso derivado', () => {
     expect(s.next?.stepId).toBe('review');
   });
 
-  it('aprender pide una estrella en cada nivel y recomienda el primero que falta', () => {
+  it('aprender pide una estrella en cada nivel salvo el último, que pide dos, y recomienda el primero que falta', () => {
     let b: unknown = { course: { tuner: true } };
     b = star(b, 'pulso', 1, 1);
     b = star(b, 'pulso', 2, 1);
@@ -157,6 +157,9 @@ describe('desbloqueo y progreso derivado', () => {
     b = star(b, 'pulso', 3, 1);
     b = star(b, 'pulso', 4, 1);
     b = star(b, 'pulso', 5, 1);
+    // una estrella en el último nivel de Aprender no basta: se repite ese nivel
+    expect(state(b).next).toMatchObject({ stepId: 'learn', level: 5, game: 'pulso' });
+    b = star(b, 'pulso', 5, 2);
     expect(state(b).next?.stepId).toBe('practice');
   });
 

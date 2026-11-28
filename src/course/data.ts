@@ -27,7 +27,10 @@ import { GAMES } from '../game/registry';
 import type { InstrumentId } from '../model/instrument';
 import type { Course, CourseModule, PlacementProbe, Step } from './types';
 
-const learn = (game: string, levels: number[], minStars = 1): Step => ({ id: 'learn', kind: 'learn', game, goals: levels.map((level) => ({ level, minStars })) });
+/** One star is enough in every level but the last: the LAST level of Aprender asks for two (a quarter of the notes is not "learnt"). */
+const learn = (game: string, levels: number[], minStars = 1, lastStars = 2): Step => ({
+  id: 'learn', kind: 'learn', game, goals: levels.map((level, i) => ({ level, minStars: i === levels.length - 1 ? lastStars : minStars })),
+});
 const practice = (game: string, level: number, minStars = 2): Step => ({ id: 'practice', kind: 'practice', game, goals: [{ level, minStars }] });
 const review = (rounds = 2): Step => ({ id: 'review', kind: 'review', rounds, minStars: 2 });
 const boss = (title: string, phases: [string, number][]): Step => ({ id: 'boss', kind: 'boss', title, phases: phases.map(([game, level]) => ({ game, level })), passStars: 2 });

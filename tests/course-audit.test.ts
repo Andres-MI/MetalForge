@@ -58,3 +58,15 @@ describe('6e. Compás nivel 5 (silencios) no genera strumming:syncopation', () =
     });
   }
 });
+
+describe('4. Aprender se aprueba con 2 estrellas en su último nivel', () => {
+  for (const inst of ['guitar', 'bass4'] as InstrumentId[])
+    it(`${inst}: el último objetivo de cada Aprender pide 2 estrellas y los demás 1`, () => {
+      for (const m of courseFor(inst).modules) {
+        const learn = m.steps.find((s) => s.kind === 'learn') as PlayStep | undefined;
+        if (!learn) continue;
+        const last = learn.goals.length - 1;
+        learn.goals.forEach((g, i) => expect(g.minStars, `${m.id} nivel ${g.level}`).toBe(i === last ? 2 : 1));
+      }
+    });
+});
