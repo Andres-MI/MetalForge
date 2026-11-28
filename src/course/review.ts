@@ -214,11 +214,14 @@ export function summarizeReview(before: Mastery, after: Mastery, items: string[]
   };
 }
 
-/** Skills with items that are due, for the hub's blinking cabinets: `count` weak items per skill. */
+/**
+ * Skills with items that are due, for the hub's blinking cabinets: `count` weak items per skill. An item seen less than a day ago does not count:
+ * it was just practised and the first stability is half a day, so a whole session of new things would show ~200 "due" the same evening.
+ */
 export function dueBySkill(mastery: Mastery, now: number, skills: SkillId[]): Partial<Record<SkillId, number>> {
   const out: Partial<Record<SkillId, number>> = {};
   for (const s of skills) {
-    const n = weakItems(mastery, now, s, DUE_THRESHOLD).length;
+    const n = weakItems(mastery, now, s, DUE_THRESHOLD).filter((id) => now - (mastery.items[id]?.lastSeen ?? -Infinity) >= DUE_MIN_AGE_MS).length;
     if (n > 0) out[s] = n;
   }
   return out;
@@ -226,3 +229,26 @@ export function dueBySkill(mastery: Mastery, now: number, skills: SkillId[]): Pa
 
 /** An item blinks the hub when its current strength falls under this (it was known once and is fading). */
 export const DUE_THRESHOLD = 0.5;
+/** ... and it was last seen at least this long ago. */
+export const DUE_MIN_AGE_MS = DAY_MS;
+
+const sameLocalDay = (a: number, b: number): boolean => {
+  const x = new Date(a);
+  const y = new Date(b);
+  return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+};
+
+export interface DailyStatus {
+  /** Items due (see `dueBySkill`) across the open skills. */
+  due: number;
+  /** The daily review was finished today (`course.review.lastAt`). */
+  doneToday: boolean;
+  /** Something is due and today's review is not done: "Siguiente paso" offers it first. */
+  pending: boolean;
+}
+
+export function dailyStatus(mastery: Mastery, now: number, skills: SkillId[], lastAt: number | undefined): DailyStatus {
+  const due = Object.values(dueBySkill(mastery, now, skills)).reduce((s, n) => s + (n ?? 0), 0);
+  const doneToday = lastAt !== undefined && sameLocalDay(lastAt, now);
+  return { due, doneToday, pending: due > 0 && !doneToday };
+}

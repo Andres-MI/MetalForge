@@ -9,10 +9,11 @@
  *  - a learn level is also met when the arcade of the same skill was cleared with two stars at that level or above.
  */
 import { GAMES } from '../game/registry';
-import { readBest } from '../game/progressBlob';
+import { readBest, readMastery } from '../game/progressBlob';
 import { MAX_LEVEL } from '../exercises/common';
 import { readCourse, readLevels, type CourseBlob } from './blob';
 import { placementCredit } from './placement';
+import { dailyStatus, type DailyStatus } from './review';
 import type { BossStep, Course, CourseModule, PlayStep, Step } from './types';
 
 export type UnlockReason = 'start' | 'requires' | 'placement' | 'manual';
@@ -57,6 +58,8 @@ export interface NextStep {
 
 export interface CourseState {
   course: Course;
+  /** The daily review: how much is due and whether today's is done. Only filled when the context carries `now` (else nothing is due). */
+  daily: DailyStatus;
   modules: ModuleStatus[];
   /** Ids of the modules that are open, in course order. */
   unlocked: string[];
@@ -68,6 +71,8 @@ export interface CourseContext {
   calibrated: boolean;
   /** Development and test flag: every module counts as opened by hand. */
   open?: boolean;
+  /** Current time (ms): turns on the daily review status (`CourseState.daily`). Left out in the pure tests of the course. */
+  now?: number;
 }
 
 const STEP_LABEL: Record<string, string> = { learn: 'Aprender', practice: 'Practicar', review: 'Repasar', boss: 'Jefe' };
@@ -156,7 +161,10 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
     next = { moduleId: ms.module.id, stepId: st.id, label: `${ms.module.title} · ${st.label}`, level: st.level, game: st.game };
     break;
   }
-  return { course, modules, unlocked: modules.filter((m) => m.unlocked).map((m) => m.module.id), next };
+  const unlocked = modules.filter((m) => m.unlocked).map((m) => m.module.id);
+  const skills = modules.filter((m) => m.unlocked && m.module.skill !== null).map((m) => m.module.skill!);
+  const daily = ctx.now === undefined ? { due: 0, doneToday: false, pending: false } : dailyStatus(readMastery(blob), ctx.now, skills, rec.review?.lastAt);
+  return { course, daily, modules, unlocked, next };
 }
 
 /** Modules that are open in `after` and were not in `before` (what a result just unlocked). */

@@ -15,7 +15,7 @@ import { panel, star, STAR_SIZE } from '../game/ui';
 import type { Mastery } from '../progress';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { addButtons, type ButtonSpec } from './buttons';
-import { clearFlow, FLOW_BEFORE_KEY, getFlow, startStep, startTurbo } from './courseNav';
+import { clearFlow, FLOW_BEFORE_KEY, getFlow, nextOffer, startOffer, startStep, startTurbo } from './courseNav';
 
 type Stage = 'intro' | 'between' | 'final';
 interface FlowData {
@@ -201,14 +201,14 @@ export class FlowScene extends Phaser.Scene {
     const l = await load(profileStore(this));
     if (!this.scene.isActive()) return;
     const specs: ButtonSpec[] = [...extra];
-    if (l.state.next) {
-      const next = l.state.next;
-      specs.unshift({ label: 'Siguiente paso', id: 'step', act: () => void startStep(this, next.moduleId, next.stepId) });
-      drawText(this, W / 2, textY, fit(`Siguiente: ${next.label}`, W - 24), { color: 'cyan', align: 'center' });
+    const offer = nextOffer(l.state);
+    if (offer) {
+      specs.unshift({ label: 'Siguiente paso', id: 'step', act: () => void startOffer(this, l.state) });
+      drawText(this, W / 2, textY, fit(`Siguiente: ${offer.label}`, W - 24), { color: offer.daily ? 'lime' : 'cyan', align: 'center' });
     }
     specs.push({ label: 'Salón', id: 'hub', act: () => this.leave() });
     addButtons(this, specs, buttonsY, { w: specs.length > 2 ? 96 : 100, h: 18 });
-    hooks.flow = hooks.flow ? { ...hooks.flow, lines: [...this.lines, ...(l.state.next ? [`Siguiente: ${l.state.next.label}`] : [])] } : hooks.flow;
+    hooks.flow = hooks.flow ? { ...hooks.flow, lines: [...this.lines, ...(offer ? [`Siguiente: ${offer.label}`] : [])] } : hooks.flow;
   }
 
   private unlockLines(opened: string[], change: Change | undefined, y: number): void {

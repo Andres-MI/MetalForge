@@ -222,3 +222,59 @@ describe('3. el bombo del bajo no cuenta como nota del jugador (puerta de escuch
     expect(g2.filter([note(0.01, KICK_MIDI)])).toHaveLength(1);
   });
 });
+
+// ---- 5. aviso de repaso -----------------------------------------------------------------------------------------------------
+
+import { deriveCourse } from '../src/course/progress';
+import { markReviewDone, writeLevel } from '../src/course/blob';
+import { dailyStatus, dueBySkill } from '../src/course/review';
+import { writeMastery } from '../src/game/progressBlob';
+
+describe('5. aviso del repaso: sin cifra enorme tras una sesión y con el repaso de hoy como primer paso', () => {
+  /** A whole first session: Aprender 1-5 and the arcade of every skill, a couple of minutes per round. */
+  const session = (): { mastery: Mastery; end: number } => {
+    let now = T0;
+    let m: Mastery = emptyMastery();
+    let seed = 1;
+    for (const skill of SKILLS) {
+      const learn = Object.values(GAMES).find((g) => g.skill === skill && g.mode === 'learn')!;
+      for (const l of [1, 2, 3, 4, 5]) {
+        now += 120_000;
+        m = updateMastery(m, gen(skill, { instrument: 'guitar', level: l, seed: seed++, length: learn.length }).targets.map((t) => ({ itemId: t.itemId, judgement: 'hit' as const, delta: 0 })), now);
+      }
+    }
+    return { mastery: m, end: now };
+  };
+
+  it('tras una sesión larga no se cuenta lo visto hace menos de un día; al día siguiente sí, sin pasarse', () => {
+    const { mastery, end } = session();
+    const evening = Object.values(dueBySkill(mastery, end + 30 * 60_000, SKILLS)).reduce((s, n) => s + (n ?? 0), 0);
+    expect(evening, 'la misma tarde').toBe(0);
+    const tomorrow = dailyStatus(mastery, end + DAY_MS + 3_600_000, SKILLS, undefined);
+    expect(tomorrow.due).toBeGreaterThan(0);
+    expect(tomorrow.pending).toBe(true);
+    expect(dailyStatus(mastery, end + 30 * 60_000, SKILLS, undefined).pending).toBe(false);
+  });
+
+  it('course.review.lastAt: con el repaso de hoy hecho ya no está pendiente; mañana vuelve a estarlo', () => {
+    const { mastery, end } = session();
+    const day2 = end + DAY_MS + 3_600_000;
+    expect(dailyStatus(mastery, day2, SKILLS, end).pending).toBe(true);
+    expect(dailyStatus(mastery, day2, SKILLS, day2 - 600_000)).toMatchObject({ doneToday: true, pending: false });
+    expect(dailyStatus(mastery, day2 + DAY_MS, SKILLS, day2 - 600_000).pending).toBe(true);
+  });
+
+  it('deriveCourse ofrece el repaso de hoy (state.daily) solo si se le da la hora; sin ella el curso es el de siempre', () => {
+    const { mastery, end } = session();
+    let blob: unknown = writeMastery({ course: { tuner: true } }, mastery);
+    for (const [g, l] of [['pulso', 1], ['pulso', 2], ['pulso', 3]] as const) blob = writeLevel(blob, g, l, 2, end);
+    const day2 = end + DAY_MS + 3_600_000;
+    const ctx = { calibrated: false };
+    expect(deriveCourse(courseFor('guitar'), blob, ctx).daily.pending).toBe(false);
+    const withNow = deriveCourse(courseFor('guitar'), blob, { ...ctx, now: day2 });
+    expect(withNow.daily.pending).toBe(true);
+    expect(withNow.next).toEqual(deriveCourse(courseFor('guitar'), blob, ctx).next);
+    const done = deriveCourse(courseFor('guitar'), markReviewDone(blob, day2 - 1000), { ...ctx, now: day2 });
+    expect(done.daily).toMatchObject({ doneToday: true, pending: false });
+  });
+});

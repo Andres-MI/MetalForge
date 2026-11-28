@@ -11,7 +11,7 @@ import { GAMES } from '../game/registry';
 import { panel } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { fit } from './flow';
-import { startDailyReview, startStep } from './courseNav';
+import { nextOffer, startDailyReview, startOffer, startStep } from './courseNav';
 
 const ROW_Y = 24;
 const ROW_H = 17;
@@ -91,6 +91,7 @@ export class CourseScene extends Phaser.Scene {
       modules: this.state.modules.map((m) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) })),
       unlocked: this.state.unlocked,
       next: next ? `${next.moduleId}:${next.stepId}` : null,
+      dailyPending: this.state.daily.pending,
       lit: [],
       due: [],
     };
@@ -196,9 +197,10 @@ export class CourseScene extends Phaser.Scene {
     placeText(this.info[0], 8, 130, fit(`${ms.module.title}: ${ms.module.blurb}`, W - 16), { color: ms.module.accent });
     const text = st.open ? this.describe(ms, st) : this.lockedReason(ms, st);
     placeText(this.info[1], 8, 142, fit(text, W - 16), { color: st.open ? 'foam' : 'amber' });
-    const next = this.state.next;
-    const lvl = next?.level ? ` · nivel ${next.level}` : '';
-    placeText(this.info[2], 8, 154, next ? fit(`Siguiente paso: ${next.label}${lvl}`, W - 16) : 'Curso completo: repasa y prueba Turbo.', { color: 'cyan' });
+    const offer = nextOffer(this.state);
+    const next = offer?.step ?? null;
+    const lvl = !offer?.daily && next?.level ? ` · nivel ${next.level}` : '';
+    placeText(this.info[2], 8, 154, offer ? fit(`Siguiente paso: ${offer.label}${lvl}${offer.daily ? ' (N)' : ''}`, W - 16) : 'Curso completo: repasa y prueba Turbo.', { color: offer?.daily ? 'lime' : 'cyan' });
   }
 
   private activate(): void {
@@ -219,11 +221,13 @@ export class CourseScene extends Phaser.Scene {
   }
 
   private goNext(): void {
-    const next = this.state.next;
-    if (!next || this.busy) return;
+    if (!nextOffer(this.state) || this.busy) return;
     this.busy = true;
-    void startStep(this, next.moduleId, next.stepId).then((err) => {
-      if (err) this.busy = false;
+    void startOffer(this, this.state).then((err) => {
+      if (err) {
+        this.busy = false;
+        placeText(this.info[1], 8, 142, fit(err, W - 16), { color: 'magenta' });
+      }
     });
   }
 
