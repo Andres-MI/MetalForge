@@ -70,3 +70,110 @@ describe('4. Aprender se aprueba con 2 estrellas en su último nivel', () => {
       }
     });
 });
+
+// ---- 2. repaso diario ------------------------------------------------------------------------------------------------------
+
+import { generate as gen } from '../src/exercises';
+import { GAMES } from '../src/game/registry';
+import { DAY_MS, currentStrength, emptyMastery, updateMastery, type Mastery } from '../src/progress';
+import { isLegacyItemId, planReview } from '../src/course/review';
+import type { SkillId } from '../src/model/exercise';
+import { reviewFlow } from '../src/course/flow';
+
+const SKILLS: SkillId[] = ['rhythm', 'frets', 'fretboard', 'strings', 'chords', 'strumming', 'scales', 'techniques', 'ear'];
+const T0 = 1_700_000_000_000;
+
+/** A player who has played Aprender 1-5 and the arcade 3 of every skill once, then reviews daily (always perfect). */
+function simulateReviews(inst: InstrumentId, days: number) {
+  let now = T0;
+  let m: Mastery = emptyMastery();
+  const play = (skill: SkillId, level: number, seed: number, length: number) => {
+    now += 120_000;
+    m = updateMastery(m, gen(skill, { instrument: inst, level, seed, length }).targets.map((t) => ({ itemId: t.itemId, judgement: 'hit' as const, delta: 0 })), now);
+  };
+  let seed = 1;
+  for (const skill of SKILLS) {
+    const learn = Object.values(GAMES).find((g) => g.skill === skill && g.mode === 'learn')!;
+    for (const l of [1, 2, 3, 4, 5]) play(skill, l, seed++, learn.length);
+    play(skill, 3, seed++, learn.length);
+  }
+  const caps = Object.fromEntries(SKILLS.map((s) => [s, 5])) as Record<SkillId, number>;
+  const appearances: Record<string, number[]> = Object.fromEntries(SKILLS.map((s) => [s, []]));
+  const coverage: Record<string, { items: number; covered: number }> = Object.fromEntries(SKILLS.map((s) => [s, { items: 0, covered: 0 }]));
+  for (let day = 1; day <= days; day++) {
+    now += DAY_MS;
+    const plan = planReview({ now, instrument: inst, mastery: m, skills: SKILLS, levelCap: caps, maxRounds: 5, minRounds: 3, budgetSeconds: 600 });
+    for (const r of plan.rounds) {
+      appearances[r.skill].push(day);
+      coverage[r.skill].items += r.items.length;
+      coverage[r.skill].covered += r.covered;
+      const def = GAMES[r.gameId];
+      play(r.skill, r.level, r.seed, def.length);
+    }
+  }
+  return { appearances, coverage };
+}
+
+/** Longest stretch of days (from day 0) without a review of the skill. */
+const longestGap = (days: number[], total: number): number => {
+  let prev = 0;
+  let worst = 0;
+  for (const d of [...days, total + 1]) {
+    worst = Math.max(worst, d - prev);
+    prev = d;
+  }
+  return worst;
+};
+
+describe('2. repaso diario: toda habilidad con elementos flojos sale con regularidad', () => {
+  for (const inst of ['guitar', 'bass4'] as InstrumentId[])
+    it(`${inst}: en 21 días repasando a diario ninguna habilidad pasa más de 4 días sin ronda`, () => {
+      const { appearances } = simulateReviews(inst, 21);
+      const gaps = Object.fromEntries(SKILLS.map((s) => [s, longestGap(appearances[s], 21)]));
+      for (const s of SKILLS) expect(gaps[s], `${s}: días ${appearances[s].join(',')}`).toBeLessThanOrEqual(4);
+    });
+
+  it('los elementos de Técnicas no llevan trastes ni dirección: familia + cuerda (+ bend y suelta), y el viejo formato se ignora en el repaso', () => {
+    for (const inst of ['guitar', 'bass4', 'bass5'] as InstrumentId[])
+      for (let level = 1; level <= 10; level++)
+        for (let seed = 1; seed <= 20; seed++)
+          for (const t of gen('techniques', { instrument: inst, level, seed, length: 8 }).targets)
+            expect(t.itemId, `${inst} nivel ${level}`).toMatch(/^techniques:(slide:s\d|legato:s\d|bend:s\d:\+\d(:r)?)$/);
+    expect(isLegacyItemId('techniques:hammer:s3:f4>f7')).toBe(true);
+    expect(isLegacyItemId('techniques:legato:s2:f3-f4-f5')).toBe(true);
+    expect(isLegacyItemId('techniques:bend:s2:f7:+1:r')).toBe(true);
+    expect(isLegacyItemId('techniques:slide:s3')).toBe(false);
+    expect(isLegacyItemId('chords:Em>Am')).toBe(false);
+    // an old orphan never takes a slot of the review nor counts as due
+    const m = updateMastery(emptyMastery(), [{ itemId: 'techniques:hammer:s3:f4>f7', judgement: 'hit', delta: 0 }], T0);
+    const plan = planReview({ now: T0 + 10 * DAY_MS, instrument: 'guitar', mastery: m, skills: ['techniques'], levelCap: { techniques: 5 } });
+    expect(plan.due).toBe(0);
+    expect(plan.rounds).toHaveLength(0);
+  });
+
+  for (const inst of ['guitar', 'bass4'] as InstrumentId[])
+    it(`${inst}: los elementos flojos de Técnicas que elige el repaso están dentro del ejercicio de su ronda (más de la mitad)`, () => {
+      const { coverage } = simulateReviews(inst, 21);
+      const c = coverage.techniques;
+      expect(c.items).toBeGreaterThan(0);
+      expect(c.covered / c.items).toBeGreaterThan(0.5);
+    });
+
+  it('la semilla de cada ronda del repaso llega entera al juego: las fases del flujo la llevan y su ejercicio contiene lo que la ronda dice cubrir', () => {
+    let m: Mastery = emptyMastery();
+    for (const skill of ['frets', 'techniques', 'chords'] as SkillId[]) {
+      const learn = Object.values(GAMES).find((g) => g.skill === skill && g.mode === 'learn')!;
+      for (let seed = 1; seed <= 4; seed++) m = updateMastery(m, gen(skill, { instrument: 'guitar', level: seed, seed, length: learn.length }).targets.map((t) => ({ itemId: t.itemId, judgement: 'hit' as const, delta: 0 })), T0);
+    }
+    const plan = planReview({ now: T0 + 3 * DAY_MS, instrument: 'guitar', mastery: m, skills: ['frets', 'techniques', 'chords'], levelCap: { frets: 4, techniques: 4, chords: 4 } });
+    const flow = reviewFlow(plan, 'daily', 'REPASO', 'cyan', T0);
+    expect(flow.phases).toHaveLength(plan.rounds.length);
+    plan.rounds.forEach((r, i) => {
+      expect(flow.phases[i]).toMatchObject({ gameId: r.gameId, level: r.level, seed: r.seed });
+      // launchGame generates exactly (skill, instrument, level, seed, def.length) from the phase
+      const ex = gen(GAMES[flow.phases[i].gameId].skill, { instrument: 'guitar', level: flow.phases[i].level, seed: flow.phases[i].seed!, length: GAMES[r.gameId].length });
+      const have = new Set(ex.targets.map((t) => t.itemId));
+      expect(r.items.filter((id) => have.has(id)).length).toBe(r.covered);
+    });
+  });
+});

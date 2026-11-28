@@ -4,7 +4,9 @@
  * How it picks, in order:
  *  1. Items: `pickForReview` (src/progress) over the mastery of each open skill: the weakest CURRENT strength first
  *     (strength fades with time, so "most forgotten" and "weakest" are the same ranking), below a 0.85 threshold.
- *  2. Rounds: one round per skill, most urgent skill first (sum of 1 - strength of its picked items); when there are
+ *  2. Rounds: one round per skill, most urgent skill first (`skillUrgency`: MEAN of 1 - strength of its picked items, plus a bonus for the
+ *     days since the skill was last seen, so a skill with few weak items is not buried under one with many: the first version added up the
+ *     items and Ritmo never came up in 21 days of daily reviews); when there are
  *     fewer rounds than `minRounds`, the skills with items left over get a second round with the leftovers.
  *     Never more than `maxRounds`, and rounds stop being added once the estimated time passes `budgetSeconds`.
  *  3. Game: items that are still weak (mean strength under 0.5) go to the sober LEARN game of their skill
@@ -15,12 +17,17 @@
  */
 import { generate } from '../exercises';
 import { GAMES } from '../game/registry';
-import { currentStrength, pickForReview, type Mastery } from '../progress';
+import { currentStrength, DAY_MS, pickForReview, type Mastery } from '../progress';
 import type { InstrumentId } from '../model/instrument';
 import type { SkillId } from '../model/exercise';
 import type { GameDef } from '../game/types';
 
 export const REVIEW_THRESHOLD = 0.85;
+/** Urgency bonus per day since a skill was last seen (capped at `STALE_DAYS_CAP` days): the tie-breaker that rotates the skills. */
+export const STALE_BONUS_PER_DAY = 0.15;
+export const STALE_DAYS_CAP = 8;
+/** How many of the weakest items of a skill count for its urgency. */
+const URGENCY_ITEMS = 16;
 export const SEEDS = 16;
 const ITEMS_PER_ROUND = 8;
 /** Estimated seconds a round of each game takes (learn rounds are shorter than arcade runs). */
@@ -69,6 +76,34 @@ export interface ReviewOptions {
 
 const gameOf = (skill: SkillId, mode: 'learn' | 'practice'): GameDef | undefined => Object.values(GAMES).find((g) => g.skill === skill && g.mode === mode && g.scene);
 
+/**
+ * ItemIds an older version of a generator wrote and that no exercise produces any more (techniques with frets,
+ * "techniques:hammer:s3:f4>f7"). They stay in the saved mastery as orphans; the review and the due count ignore them.
+ */
+export function isLegacyItemId(id: string): boolean {
+  return /^techniques:.*:f\d/.test(id) || /^techniques:(hammer|pull):/.test(id);
+}
+
+/** Weak items of a skill, weakest first, without orphans. */
+function weakItems(mastery: Mastery, now: number, skill: SkillId, threshold: number): string[] {
+  return pickForReview(mastery, now, 1000, { prefix: `${skill}:`, threshold }).filter((id) => !isLegacyItemId(id));
+}
+
+/** Days since any item of the skill was last seen (0 when it never was: nothing to be stale about). */
+function daysSinceSeen(mastery: Mastery, now: number, skill: SkillId): number {
+  let last = -Infinity;
+  for (const [id, it] of Object.entries(mastery.items)) if (id.startsWith(`${skill}:`) && !isLegacyItemId(id) && it.lastSeen > last) last = it.lastSeen;
+  return last === -Infinity ? 0 : Math.max(0, now - last) / DAY_MS;
+}
+
+/** How much a skill needs a round: the mean weakness of its weakest items plus a bonus for the days it has not been seen. */
+export function skillUrgency(mastery: Mastery, now: number, skill: SkillId, items: string[]): number {
+  const top = items.slice(0, URGENCY_ITEMS);
+  if (!top.length) return 0;
+  const mean = top.reduce((s, id) => s + 1 - currentStrength(mastery.items[id], now), 0) / top.length;
+  return mean + STALE_BONUS_PER_DAY * Math.min(STALE_DAYS_CAP, daysSinceSeen(mastery, now, skill));
+}
+
 export function skillOfItem(id: string): SkillId | null {
   const p = id.split(':')[0];
   return Object.values(GAMES).some((g) => g.skill === p) ? (p as SkillId) : null;
@@ -100,9 +135,9 @@ export function planReview(o: ReviewOptions): ReviewPlan {
   const pools: Pool[] = [];
   let due = 0;
   for (const skill of o.skills) {
-    const all = pickForReview(o.mastery, o.now, 1000, { prefix: `${skill}:`, threshold: REVIEW_THRESHOLD });
+    const all = weakItems(o.mastery, o.now, skill, REVIEW_THRESHOLD);
     due += all.length;
-    if (all.length) pools.push({ skill, items: all, urgency: all.slice(0, ITEMS_PER_ROUND * 2).reduce((s, id) => s + 1 - currentStrength(o.mastery.items[id], o.now), 0) });
+    if (all.length) pools.push({ skill, items: all, urgency: skillUrgency(o.mastery, o.now, skill, all) });
   }
   pools.sort((a, b) => b.urgency - a.urgency || (a.skill < b.skill ? -1 : 1));
 
@@ -183,7 +218,7 @@ export function summarizeReview(before: Mastery, after: Mastery, items: string[]
 export function dueBySkill(mastery: Mastery, now: number, skills: SkillId[]): Partial<Record<SkillId, number>> {
   const out: Partial<Record<SkillId, number>> = {};
   for (const s of skills) {
-    const n = pickForReview(mastery, now, 1000, { prefix: `${s}:`, threshold: DUE_THRESHOLD }).length;
+    const n = weakItems(mastery, now, s, DUE_THRESHOLD).length;
     if (n > 0) out[s] = n;
   }
   return out;

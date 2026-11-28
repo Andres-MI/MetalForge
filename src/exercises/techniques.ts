@@ -14,6 +14,12 @@
  *
  * Every target is a `technique` kind: the first note of `path` is plucked and the rest is reached without plucking again.
  * The detector hears the pitch, not the string: a target never relies on telling two positions of one pitch apart.
+ *
+ * itemIds are COARSE (technique family + string, no frets): "techniques:slide:s3" (short or long), "techniques:legato:s3" (hammer-on,
+ * pull-off and legato series: one family, the direction is not a separate skill), "techniques:bend:s3:+1" and "techniques:bend:s3:+1:r"
+ * (with release). The first version also carried the frets ("techniques:hammer:s3:f4>f7"): the pool was so large that a review round could
+ * hardly ever repeat a weak item (14 % of them were covered) and the mastery of one exact movement never came back. Profiles saved with
+ * those ids keep them as orphans in their mastery: nothing updates them any more and the review ignores them (`isLegacyItemId`, review.ts).
  */
 import type { Exercise, Target, TechniqueKind, TechniqueName } from '../model/exercise';
 import { INSTRUMENTS, midiAt, type FretPos, type Instrument, type InstrumentId } from '../model/instrument';
@@ -80,7 +86,7 @@ function build(inst: Instrument, kind: Kind, spec: Spec, r: () => number): Targe
       const to = up ? base.fret + span : base.fret;
       const pos = { string: base.string, fret: from };
       return {
-        itemId: `techniques:slide:s${base.string}:f${from}>f${to}`,
+        itemId: `techniques:slide:s${base.string}`,
         kind: { type: 'technique', technique: 'slide', path: [at(pos), at({ string: base.string, fret: to })], pos },
       };
     }
@@ -94,7 +100,7 @@ function build(inst: Instrument, kind: Kind, spec: Spec, r: () => number): Targe
       const to = kind === 'hammer' ? hi : lo;
       const pos = { string: base.string, fret: from };
       return {
-        itemId: `techniques:${kind}:s${base.string}:f${from}>f${to}`,
+        itemId: `techniques:legato:s${base.string}`,
         kind: { type: 'technique', technique: kind, path: [at(pos), at({ string: base.string, fret: to })], pos },
       };
     }
@@ -106,7 +112,7 @@ function build(inst: Instrument, kind: Kind, spec: Spec, r: () => number): Targe
       const frets = shape.map((k) => base.fret + k * step);
       const pos = { string: base.string, fret: frets[0] };
       return {
-        itemId: `techniques:legato:s${base.string}:${frets.map((f) => `f${f}`).join('-')}`,
+        itemId: `techniques:legato:s${base.string}`,
         kind: { type: 'technique', technique: 'legato', path: frets.map((fret) => at({ string: base.string, fret })), pos },
       };
     }
@@ -116,7 +122,7 @@ function build(inst: Instrument, kind: Kind, spec: Spec, r: () => number): Targe
       const pos = { string: base.string, fret: base.fret };
       const release = kind === 'bendRelease';
       return {
-        itemId: `techniques:bend:s${base.string}:f${base.fret}:+${spec.bend}${release ? ':r' : ''}`,
+        itemId: `techniques:bend:s${base.string}:+${spec.bend}${release ? ':r' : ''}`,
         kind: { type: 'technique', technique: 'bend', path: [at(pos)], semitones: spec.bend, release, pos },
       };
     }
