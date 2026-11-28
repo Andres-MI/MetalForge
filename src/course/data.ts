@@ -107,7 +107,10 @@ const STRINGS = (requires: string[]): ModuleSpec => ({
 const CHORDS = (requires: string[], bass: boolean): ModuleSpec => ({
   id: 'chords', title: 'Acordes', skill: 'chords', cabinet: 'forge', accent: 'amber',
   blurb: bass ? 'Raíz, quinta y octava de cada acorde.' : 'Formar acordes abiertos y limpios.',
-  learn: 'forge', arcade: 'wizard', practiceLevel: 3, bossTitle: 'EL HERRERO OSCURO', bossLevels: [4, 4, 5], requires,
+  learn: 'forge', arcade: 'wizard', practiceLevel: 3, bossTitle: 'EL HERRERO OSCURO',
+  // Guitar: the boss reaches Forja level 6 (the first change between two chords), so that Aprender covers it before Rasgueo asks for changes
+  // (Compás 2, Concierto 3 and their boss: Em>Am, Am>E, E>A). On bass level 3 is already a change between two roots.
+  bossLevels: bass ? [4, 4, 5] : [4, 5, 6], requires,
 });
 const SCALES = (requires: string[]): ModuleSpec => ({
   id: 'scales', title: 'Escalas', skill: 'scales', cabinet: 'climb', accent: 'violet', blurb: 'Pentatónica y escala mayor.',
