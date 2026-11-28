@@ -43,3 +43,18 @@ describe('1. Rasgueo no pide cambios de acorde que Acordes no haya enseñado', (
       expect(missing, `cambios pedidos en Rasgueo y no enseñados en Acordes (aprender 1..${learnMax(inst, 'chords')})`).toEqual([]);
     });
 });
+
+describe('6e. Compás nivel 5 (silencios) no genera strumming:syncopation', () => {
+  const ids = (level: number, inst: InstrumentId) => {
+    const out = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) for (const t of generate('strumming', { instrument: inst, level, seed, length: 8 }).targets) out.add(t.itemId);
+    return out;
+  };
+  for (const inst of ['guitar', 'bass4'] as InstrumentId[]) {
+    it(`${inst}: los niveles 5-7 llaman strumming:rests a un golpe a contratiempo tras un silencio, y la síncopa solo sale desde el nivel 8`, () => {
+      for (const level of [1, 2, 3, 4, 5, 6, 7]) expect(ids(level, inst).has('strumming:syncopation'), `nivel ${level}`).toBe(false);
+      expect(ids(5, inst).has('strumming:rests')).toBe(true);
+      expect(ids(8, inst).has('strumming:syncopation')).toBe(true);
+    });
+  }
+});
