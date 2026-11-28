@@ -40,6 +40,8 @@ export interface ModuleStatus {
   reason: UnlockReason | null;
   /** Boss passed (or, for Preparación, tuned and calibrated). */
   complete: boolean;
+  /** Aprender is done (every level of it): the boss opens with it AND the practice. */
+  learnDone: boolean;
   /** The practice step is done: this is what opens the next module. */
   practiceDone: boolean;
   steps: StepStatus[];
@@ -50,6 +52,8 @@ export interface ModuleStatus {
 export interface NextStep {
   moduleId: string;
   stepId: Step['id'];
+  /** Set when the recommendation is a way back after `PRACTICE_FAILS` failed Practicar rounds (see `remedyFor`), not the next step in order. */
+  remedy?: boolean;
   /** "Ritmo · Practicar". */
   label: string;
   level?: number;
@@ -74,6 +78,9 @@ export interface CourseContext {
   /** Current time (ms): turns on the daily review status (`CourseState.daily`). Left out in the pure tests of the course. */
   now?: number;
 }
+
+/** Practicar failed this many times in a row (rounds under two stars at its level): "Siguiente paso" stops repeating it and sends the player back. */
+export const PRACTICE_FAILS = 3;
 
 const STEP_LABEL: Record<string, string> = { learn: 'Aprender', practice: 'Practicar', review: 'Repasar', boss: 'Jefe' };
 
@@ -113,6 +120,27 @@ function playedSkill(blob: unknown, mod: CourseModule): boolean {
   return Object.keys(levels).some((k) => GAMES[k.split(':')[0]]?.skill === mod.skill);
 }
 
+/**
+ * Practicar failed `PRACTICE_FAILS` times in a row at its level: instead of "repeat it" (forever), the recommendation sends the player back
+ * to the module's Repasar (if it has not been done) or to Aprender at the level it is on (its last one when it is done), and goes back to Practicar once
+ * the player has played that after the last failure. Null when it does not apply.
+ */
+function remedyFor(blob: unknown, rec: CourseBlob, ms: ModuleStatus, st: StepStatus): NextStep | null {
+  if (st.kind !== 'practice' || st.level === undefined || !st.game) return null;
+  const last = readLevels(blob)[`${st.game}:${st.level}`];
+  if (!last || (last.fails ?? 0) < PRACTICE_FAILS) return null;
+  const review = ms.steps.find((s) => s.kind === 'review');
+  if (review && review.open && !review.done && (rec.steps[review.key]?.at ?? 0) <= last.at) {
+    return { moduleId: ms.module.id, stepId: 'review', remedy: true, label: `${ms.module.title} · Repasar (Practicar sale mal)` };
+  }
+  const learn = ms.steps.find((s) => s.kind === 'learn');
+  if (learn?.game && learn.level !== undefined) {
+    const twin = readLevels(blob)[`${learn.game}:${learn.level}`];
+    if ((twin?.at ?? 0) <= last.at) return { moduleId: ms.module.id, stepId: 'learn', remedy: true, label: `${ms.module.title} · Aprender (refuerzo)`, level: learn.level, game: learn.game };
+  }
+  return null;
+}
+
 export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext): CourseState {
   const rec: CourseBlob = readCourse(blob);
   const practiceDone = new Map<string, boolean>();
@@ -130,6 +158,8 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
     else if (rec.manual.includes(m.id) || ctx.open) reason = 'manual';
     const unlocked = reason !== null;
 
+    const learnStep = m.steps.find((s): s is PlayStep => s.kind === 'learn');
+    const learnDone = !!learnStep && goalsMet(blob, learnStep) === learnStep.goals.length;
     const steps: StepStatus[] = m.steps.map((s): StepStatus => {
       const key = `${m.id}:${s.id}`;
       if (s.kind === 'tool') {
@@ -146,10 +176,10 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
         return { key, id: s.id, kind: s.kind, label: STEP_LABEL.review, done, open: unlocked && anyPlay, progress: done ? 1 : 0 };
       }
       const done = (rec.steps[key]?.stars ?? 0) >= (s as BossStep).passStars;
-      return { key, id: s.id, kind: s.kind, label: STEP_LABEL.boss, done, open: unlocked && !!practiceDone.get(m.id), progress: done ? 1 : 0 };
+      return { key, id: s.id, kind: s.kind, label: STEP_LABEL.boss, done, open: unlocked && !!practiceDone.get(m.id) && learnDone, progress: done ? 1 : 0 };
     });
     const complete = m.skill === null ? steps.every((s) => s.done) : !!steps.find((s) => s.id === 'boss')?.done;
-    return { module: m, unlocked, reason, complete, practiceDone: !!practiceDone.get(m.id), steps, progress: steps.reduce((a, s) => a + s.progress, 0) / steps.length };
+    return { module: m, unlocked, reason, complete, learnDone, practiceDone: !!practiceDone.get(m.id), steps, progress: steps.reduce((a, s) => a + s.progress, 0) / steps.length };
   });
 
   let next: NextStep | null = null;
@@ -158,7 +188,7 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
     if (ms.module.skill === null && !fresh) continue;
     const st = ms.steps.find((s) => !s.done && s.open);
     if (!st) continue;
-    next = { moduleId: ms.module.id, stepId: st.id, label: `${ms.module.title} · ${st.label}`, level: st.level, game: st.game };
+    next = remedyFor(blob, rec, ms, st) ?? { moduleId: ms.module.id, stepId: st.id, label: `${ms.module.title} · ${st.label}`, level: st.level, game: st.game };
     break;
   }
   const unlocked = modules.filter((m) => m.unlocked).map((m) => m.module.id);

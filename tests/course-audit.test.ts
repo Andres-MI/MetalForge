@@ -278,3 +278,85 @@ describe('5. aviso del repaso: sin cifra enorme tras una sesión y con el repaso
     expect(done.daily).toMatchObject({ doneToday: true, pending: false });
   });
 });
+
+// ---- 6. menores -----------------------------------------------------------------------------------------------------------------
+
+import { BASS_COURSE, GUITAR_COURSE } from '../src/course/data';
+import { lockText } from '../src/course/lock';
+import { PRACTICE_FAILS } from '../src/course/progress';
+import { readLevels, writeStep } from '../src/course/blob';
+
+const ctx0 = { calibrated: false };
+const play = (blob: unknown, game: string, level: number, stars: number, at: number) => writeLevel(blob, game, level, stars, at);
+
+describe('6a. Practicar que falla varias veces seguidas no se repite sin fin', () => {
+  const base = (): unknown => {
+    let b: unknown = { course: { tuner: true } };
+    for (let l = 1; l <= 5; l++) b = play(b, 'pulso', l, 2, 1000 + l);
+    return b;
+  };
+  it('cuenta las partidas seguidas por debajo de dos estrellas y las pone a cero al pasar', () => {
+    let b = base();
+    for (let i = 0; i < 2; i++) b = play(b, 'salto', 3, 1, 2000 + i);
+    expect(readLevels(b)['salto:3'].fails).toBe(2);
+    b = play(b, 'salto', 3, 2, 3000);
+    expect(readLevels(b)['salto:3'].fails).toBeUndefined();
+    expect(readLevels(b)['salto:3'].stars).toBe(2);
+  });
+  it(`tras ${PRACTICE_FAILS} fallos seguidos "Siguiente paso" manda a Repasar, luego al último nivel de Aprender y vuelve a Practicar al jugarlo`, () => {
+    let b = base();
+    const nextOf = (blob: unknown) => deriveCourse(GUITAR_COURSE, blob, ctx0).next;
+    expect(nextOf(b)).toMatchObject({ moduleId: 'rhythm', stepId: 'practice' });
+    for (let i = 0; i < PRACTICE_FAILS - 1; i++) b = play(b, 'salto', 3, 1, 2000 + i);
+    expect(nextOf(b), 'dos fallos: sigue pidiendo Practicar').toMatchObject({ moduleId: 'rhythm', stepId: 'practice' });
+    b = play(b, 'salto', 3, 1, 2100);
+    expect(nextOf(b), 'tres fallos: Repasar').toMatchObject({ moduleId: 'rhythm', stepId: 'review', remedy: true });
+    b = writeStep(b, 'rhythm:review', 1, 2200);
+    expect(nextOf(b), 'repasado sin llegar a dos estrellas: Aprender, su último nivel').toMatchObject({ moduleId: 'rhythm', stepId: 'learn', level: 5, game: 'pulso', remedy: true });
+    b = play(b, 'pulso', 5, 2, 2300);
+    expect(nextOf(b), 'tras reforzar vuelve a Practicar').toMatchObject({ moduleId: 'rhythm', stepId: 'practice' });
+    b = play(b, 'salto', 3, 2, 2400);
+    expect(nextOf(b)?.stepId).not.toBe('practice');
+  });
+});
+
+describe('6b. el jefe se abre con Aprender completo además de Practicar', () => {
+  it('con la práctica hecha pero Aprender a medias el jefe sigue cerrado', () => {
+    let b: unknown = { course: { tuner: true } };
+    b = play(b, 'salto', 3, 2, 1000); // the arcade at level 3 also credits Aprender 1-3
+    const s = deriveCourse(GUITAR_COURSE, b, ctx0).modules.find((m) => m.module.id === 'rhythm')!;
+    expect(s.practiceDone).toBe(true);
+    expect(s.learnDone).toBe(false);
+    expect(s.steps.find((x) => x.id === 'boss')!.open).toBe(false);
+    b = play(b, 'pulso', 4, 1, 1100);
+    b = play(b, 'pulso', 5, 2, 1200);
+    const s2 = deriveCourse(GUITAR_COURSE, b, ctx0).modules.find((m) => m.module.id === 'rhythm')!;
+    expect(s2.learnDone).toBe(true);
+    expect(s2.steps.find((x) => x.id === 'boss')!.open).toBe(true);
+  });
+});
+
+describe('6c. el mensaje de bloqueo nombra el módulo y el paso que lo abre', () => {
+  it('Acordes de guitarra pide Cuerdas · Practicar con el juego, el nivel y las estrellas; el bajo, Escalas', () => {
+    const g = deriveCourse(GUITAR_COURSE, {}, ctx0);
+    expect(lockText(g, g.modules.find((m) => m.module.id === 'chords')!, 'learn')).toBe('Bloqueado: supera Cuerdas · Practicar (Portero nivel 3, 2 estrellas).');
+    const b = deriveCourse(BASS_COURSE, {}, ctx0);
+    expect(lockText(b, b.modules.find((m) => m.module.id === 'chords')!, 'learn')).toBe('Bloqueado: supera Escalas · Practicar (Torre nivel 3, 2 estrellas).');
+    expect(lockText(g, g.modules.find((m) => m.module.id === 'rhythm')!, 'review')).toBe('Bloqueado: juega algo de Ritmo primero.');
+    expect(lockText(g, g.modules.find((m) => m.module.id === 'rhythm')!, 'boss')).toBe('Bloqueado: supera Ritmo · Aprender y Practicar.');
+    expect(lockText(g, g.modules.find((m) => m.module.id === 'rhythm')!, 'learn')).toBeNull();
+  });
+});
+
+describe('6d. el repaso de módulo cumple el número de rondas que anuncia', () => {
+  it('con un solo juego jugado y nada flojo repartido igual hace las rondas anunciadas (antes una sola)', () => {
+    for (const rounds of [2, 3]) {
+      const m = updateMastery(emptyMastery(), gen('rhythm', { instrument: 'guitar', level: 1, seed: 1, length: 8 }).targets.map((t) => ({ itemId: t.itemId, judgement: 'hit' as const, delta: 0 })), T0);
+      const plan = planReview({ now: T0 + 1000, instrument: 'guitar', mastery: m, skills: ['rhythm'], levelCap: { rhythm: 3 }, maxRounds: rounds, minRounds: rounds, budgetSeconds: 400, must: { skill: 'rhythm', level: 5 } });
+      expect(plan.rounds.length).toBe(rounds);
+      expect(new Set(plan.rounds.map((r) => `${r.gameId}@${r.level}#${r.seed}`)).size, 'rondas distintas').toBe(rounds);
+    }
+    const two = planReview({ now: T0, instrument: 'bass4', mastery: emptyMastery(), skills: ['rhythm', 'frets'], levelCap: {}, maxRounds: 2, minRounds: 2, budgetSeconds: 400, must: { skill: 'frets', level: 5 } });
+    expect(two.rounds.map((r) => r.skill)).toEqual(['frets', 'rhythm']);
+  });
+});

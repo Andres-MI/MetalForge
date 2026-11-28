@@ -68,7 +68,7 @@ export interface ReviewOptions {
   maxRounds?: number;
   minRounds?: number;
   budgetSeconds?: number;
-  /** Module review: a skill that must have a round even when nothing is weak, played at `level` with the learn game. */
+  /** Module review: a skill that must have a round even when nothing is weak, played at `level` with the learn game. With `minRounds`, the rounds that are missing are filled with practice of it and the earlier skills. */
   must?: { skill: SkillId; level: number };
   /** Learn at or under this mean strength, arcade above it. */
   learnBelow?: number;
@@ -143,7 +143,7 @@ export function planReview(o: ReviewOptions): ReviewPlan {
 
   const rounds: ReviewRound[] = [];
   let seconds = 0;
-  const add = (skill: SkillId, items: string[], forceLearnLevel?: number): boolean => {
+  const add = (skill: SkillId, items: string[], forceLearnLevel?: number, fillerSeed = 1): boolean => {
     const strength = items.length ? items.reduce((s, id) => s + currentStrength(o.mastery.items[id], o.now), 0) / items.length : 0;
     const mode: 'learn' | 'practice' = forceLearnLevel !== undefined || strength < learnBelow ? 'learn' : 'practice';
     const def = gameOf(skill, mode) ?? gameOf(skill, mode === 'learn' ? 'practice' : 'learn');
@@ -151,7 +151,7 @@ export function planReview(o: ReviewOptions): ReviewPlan {
     const secs = ROUND_SECONDS[def.id] ?? 90;
     if (rounds.length > 0 && seconds + secs > budget) return false;
     let level = forceLearnLevel ?? 1;
-    let seed = 1;
+    let seed = fillerSeed;
     let covered = 0;
     if (items.length) ({ level, seed, covered } = bestExercise(skill, o.instrument, items, cap(skill), def.length));
     rounds.push({ skill, gameId: def.id, mode: def.mode, level, seed, items, covered, strength, seconds: secs });
@@ -187,6 +187,16 @@ export function planReview(o: ReviewOptions): ReviewPlan {
       }
     }
     if (!added) break;
+  }
+  // A module review promises `minRounds` rounds ("Mezcla 2 rondas de este módulo y los anteriores"): when too few skills have weak items,
+  // the missing rounds are plain practice of the module's own skill and the earlier ones (sober game, a different level and seed each).
+  if (o.must) {
+    const order = [o.must.skill, ...o.skills.filter((s) => s !== o.must!.skill).reverse()];
+    for (let k = rounds.length; rounds.length < minRounds && k < minRounds * 3; k++) {
+      const skill = order[k % order.length];
+      const level = skill === o.must.skill ? Math.max(1, o.must.level - Math.floor(k / order.length)) : cap(skill);
+      if (!add(skill, [], level, 2 + k)) break;
+    }
   }
   return { rounds, seconds, due };
 }

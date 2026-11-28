@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { measureText } from '../art/font';
 import { drawText, placeText } from '../art/text';
 import { courseFor } from '../course/data';
 import { load } from '../course/service';
@@ -11,6 +12,7 @@ import { GAMES } from '../game/registry';
 import { panel } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { fit } from './flow';
+import { lockText } from '../course/lock';
 import { nextOffer, startDailyReview, startOffer, startStep } from './courseNav';
 
 const ROW_Y = 24;
@@ -152,8 +154,9 @@ export class CourseScene extends Phaser.Scene {
       const g = GAMES[p.game];
       const levels = p.goals.map((x) => x.level);
       const stars = p.goals[0].minStars;
+      const lastStars = p.goals[p.goals.length - 1].minStars;
       const where = levels.length > 1 ? `niveles ${levels[0]}-${levels[levels.length - 1]}` : `nivel ${levels[0]}`;
-      const need = stars > 1 ? `${stars} estrellas` : '1 estrella';
+      const need = (stars > 1 ? `${stars} estrellas` : '1 estrella') + (lastStars > stars ? ` (el ${levels[levels.length - 1]}, ${lastStars})` : '');
       const opens = def.kind === 'practice' ? this.opensText(ms) : '';
       return `${g.title}: ${where} con ${need}.${opens}`;
     }
@@ -169,15 +172,7 @@ export class CourseScene extends Phaser.Scene {
   }
 
   private lockedReason(ms: ModuleStatus, st: StepStatus): string {
-    if (!ms.unlocked) {
-      const need = ms.module.requires.map((r) => this.state.modules.find((m) => m.module.id === r)!);
-      const p = need[0].module.steps.find((s): s is PlayStep => s.kind === 'practice');
-      const t = p ? `${GAMES[p.game].title} nivel ${p.goals[0].level}, ${p.goals[0].minStars} estrellas` : need[0].module.title;
-      return `Bloqueado: ${t}.`;
-    }
-    if (st.kind === 'review') return 'Primero juega algo de este módulo.';
-    if (st.kind === 'boss') return 'El jefe llega al superar Practicar.';
-    return 'Bloqueado.';
+    return lockText(this.state, ms, st.id) ?? 'Bloqueado.';
   }
 
   private refresh(): void {
@@ -194,8 +189,15 @@ export class CourseScene extends Phaser.Scene {
     this.frame.clear();
     this.frame.lineStyle(1, paletteInt(st.open ? 'cyan' : 'dim'), 1).strokeRect(x - 1.5, y - 0.5, STEP_W + 3, ROW_H - 1);
     this.frame.lineStyle(1, paletteInt('dim'), 0.6).strokeRect(2.5, y + 0.5, NAME_X + 64, ROW_H - 2);
-    placeText(this.info[0], 8, 130, fit(`${ms.module.title}: ${ms.module.blurb}`, W - 16), { color: ms.module.accent });
-    const text = st.open ? this.describe(ms, st) : this.lockedReason(ms, st);
+    let head = `${ms.module.title}: ${ms.module.blurb}`;
+    let text = st.open ? this.describe(ms, st) : this.lockedReason(ms, st);
+    // A closed module names what opens it and does not fit in one line: the goal in parentheses goes up to the first line.
+    const paren = text.indexOf(' (');
+    if (!st.open && measureText(text) > W - 16 && paren > 0) {
+      head = `Para abrir ${ms.module.title}: ${text.slice(paren + 2, text.lastIndexOf(')'))}.`;
+      text = `${text.slice(0, paren)}.`;
+    }
+    placeText(this.info[0], 8, 130, fit(head, W - 16), { color: ms.module.accent });
     placeText(this.info[1], 8, 142, fit(text, W - 16), { color: st.open ? 'foam' : 'amber' });
     const offer = nextOffer(this.state);
     const next = offer?.step ?? null;
