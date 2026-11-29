@@ -9,6 +9,7 @@ import { deriveCourse, newlyCompleted, newlyUnlocked, reviewLevelCaps, type Cour
 import { lockText } from '../src/course/lock';
 import { planReview, ROUND_SECONDS } from '../src/course/review';
 import { DAY_MS, emptyMastery, updateMastery } from '../src/progress';
+import { measureText } from '../src/art/font';
 import { generate, MAX_LEVEL } from '../src/exercises';
 import { GAMES } from '../src/game/registry';
 import { INSTRUMENTS, type InstrumentId } from '../src/model/instrument';
@@ -114,6 +115,16 @@ describe('Avanzado: datos', () => {
       expect([...asked].filter((p) => !taught.has(p))).toEqual([]);
     });
   }
+
+  it('la línea de ayuda de cada módulo (título: resumen) cabe en la pantalla del curso sin cortarse (Avanzado)', () => {
+    for (const id of INSTRUMENT_IDS)
+      for (const m of courseFor(id).advanced) expect(measureText(`${m.title}: ${m.blurb}`), `${id} ${m.id}`).toBeLessThanOrEqual(304);
+    // A bass has no barre or power chords: its Acordes II and Rasgueo II say what a bass does.
+    const bassChords = courseFor('bass4').advanced.find((m) => m.id === 'chords-adv')!;
+    expect(bassChords.blurb).not.toMatch(/potencia/);
+    expect(courseFor('guitar').advanced.find((m) => m.id === 'chords-adv')!.blurb).toMatch(/potencia/);
+    expect(courseFor('bass5').advanced.find((m) => m.id === 'strumming-adv')!.blurb).toMatch(/bombo/);
+  });
 
   it('el rock y el metal de la guitarra están en el Avanzado de Acordes: Fa con cejilla (8) y acordes de potencia (9), con su jefe', () => {
     const adv = courseFor('guitar').advanced.find((m) => m.id === 'chords-adv')!;

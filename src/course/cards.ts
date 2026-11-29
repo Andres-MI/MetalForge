@@ -260,8 +260,14 @@ const ADVANCED_CARDS: Card[] = [
     title: 'Ritmo II',
     pages: [
       page([
-        sec('QUÉ AÑADE', 'Semicorcheas, corcheas con semicorcheas, tresillos y una mezcla densa de todo. Es la misma escucha de antes, con más notas por pulso.'),
-        sec('CÓMO SE JUEGA', 'Aprender sube del nivel 6 en adelante, Practicar pide el nivel 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.'),
+        sec('QUÉ AÑADE', {
+          guitar: 'Semicorcheas, corcheas con semicorcheas, semicorcheas sincopadas, tresillos y una mezcla densa de todo: la misma escucha de antes, con más notas por pulso.',
+          bass: 'Corcheas con semicorcheas, semicorcheas sincopadas, tresillos y una mezcla densa de todo: la misma escucha de antes, con más notas por pulso. Sirve para el rock: una raíz repetida en corcheas es ritmo puro.',
+        }),
+        sec('CÓMO SE JUEGA', {
+          guitar: 'Aprender sube del nivel 6 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.',
+          bass: 'Aprender sube del nivel 7 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.',
+        }),
       ]),
       page([
         sec('CONSEJO FÍSICO', {

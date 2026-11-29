@@ -91,6 +91,15 @@ Avanzado de X es otra fila con sus propias estrellas, su repaso y su jefe, que s
 - **Cada nivel sigue añadiendo UNA dificultad y los generadores no cambian** (ni los `itemId`): el Avanzado solo reorganiza qué se pide de los niveles 6-10 que ya existían. Tarjeta propia por módulo avanzado (ver «Tarjetas de explicación»).
 - **Duración.** Siguiendo «Siguiente paso» con rondas perfectas y los tiempos de `ROUND_SECONDS`: 74 pasos y ~135 min el básico y 71 pasos y ~133 min el Avanzado (guitarra y los dos bajos); jugando de verdad, con repeticiones, varias veces eso.
 
+### Rock, metal y técnica de bajo en el curso
+
+- **Guitarra.** El Fa con cejilla (Forja y Hechicero 8) y los acordes de potencia (9) y la progresión a tempo (10) ya existían como niveles altos sueltos; ahora son el contenido de **Acordes II**: Practicar pide el nivel 8 (Fa) y el jefe usa el 8, el 9 (quintas) y el 10, y Aprender
+  cubre 7-10 (el 6, el primer cambio entre dos acordes, ya lo enseña el básico). Rasgueo con quintas y **palm mute** va solo como consejo de la tarjeta de Rasgueo II, porque el detector no oye el apagado.
+- **Bajo.** Los dos dedos alternos, el pulgar apoyado y el apagado con la mano del mástil no se pueden detectar: están en las tarjetas (Preparación, Ritmo, Cuerdas, Acordes, Escalas, Rasgueo...). Lo que sí se oye está en niveles que ya existían, ahora dentro del curso: la **octava, la quinta y las raíces**
+  (Acordes II: cambios entre todas las raíces, Fa, patrón raíz-quinta-octava-quinta, raíz en la cuerda La y línea a tempo sobre I-IV-V-I), la **línea sobre el bombo** (Rasgueo II: contratiempos, semicorcheas sueltas y una progresión; con auriculares), las **corcheas repetidas** (Ritmo II, cualquier nota en cada golpe: se pueden
+  tocar sobre la raíz; el rasgueo de bajo no repite un tono dos veces seguidas a propósito) y la **línea caminante por grados** (Escalas, básico y II: subir y bajar la escala de grado en grado; su tarjeta lo dice y Oído lo entrena con frases de grado en grado). Los textos de la ayuda del módulo (`bassBlurb`) y de la tarjeta son propios del bajo. **No se añadió un módulo «Groove» ni se cambió ningún generador** (ni los `itemId`): un módulo nuevo
+  pide una habilidad con su generador y sus juegos, y el rasgueo de bajo no repite un tono seguido a propósito (regla probada en `tests/strumming.test.ts`); si se quisiera un nivel de «raíz repetida con el bombo» habría que decidir qué nivel de Compás cede su patrón de raíz-quinta-octava.
+
 ## Juegos
 
 | Habilidad | Aprender | Practicar (arcade) | Tanda |

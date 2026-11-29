@@ -109,22 +109,22 @@ export const ADVANCED_PRACTICE_LEVEL = 8;
 export const ADVANCED_BOSS_LEVELS: number[] = [8, 9, 10];
 
 /** What an advanced module adds to its basic one: title, boss and one line for the course screen. */
-const ADVANCED_INFO: Record<string, { title: string; bossTitle: string; blurb: string }> = {
+const ADVANCED_INFO: Record<string, { title: string; bossTitle: string; blurb: string; bassBlurb?: string }> = {
   rhythm: { title: 'Ritmo II', bossTitle: 'EL RELOJ DESBOCADO', blurb: 'Semicorcheas, tresillos y mezcla densa.' },
-  frets: { title: 'Trastes II', bossTitle: 'EL SEÑOR DE LOS PUENTES', blurb: 'Dos cuerdas: saltos grandes y hasta el traste 12.' },
-  fretboard: { title: 'Mástil II', bossTitle: 'EL MAPA INFINITO', blurb: 'Sostenidos, bemoles y la octava exacta.' },
-  strings: { title: 'Cuerdas II', bossTitle: 'LA REINA DEL TELAR', blurb: 'Púa alterna entre cuerdas, a tempo.' },
-  chords: { title: 'Acordes II', bossTitle: 'EL FORJADOR DE ACERO', blurb: 'Cambios entre todos, Fa y acordes de potencia.' },
-  strumming: { title: 'Rasgueo II', bossTitle: 'LA GIRA MUNDIAL', blurb: 'Síncopas, semicorcheas y progresiones.' },
-  scales: { title: 'Escalas II', bossTitle: 'EL ECO DE LA TORRE', blurb: 'Otras posiciones, terceras y escala a tempo.' },
-  techniques: { title: 'Técnicas II', bossTitle: 'LA ESTRELLA FUGAZ', blurb: 'Bends, bend y suelta, y mezcla a tempo.' },
-  ear: { title: 'Oído II', bossTitle: 'EL ORÁCULO', blurb: 'Frases sin pista, más largas y más rápidas.' },
+  frets: { title: 'Trastes II', bossTitle: 'EL SEÑOR DE LOS PUENTES', blurb: 'Dos cuerdas, saltos y hasta el 12.' },
+  fretboard: { title: 'Mástil II', bossTitle: 'EL MAPA INFINITO', blurb: 'Sostenidos, bemoles y octava exacta.' },
+  strings: { title: 'Cuerdas II', bossTitle: 'LA REINA DEL TELAR', blurb: 'Alternar entre cuerdas, a tempo.' },
+  chords: { title: 'Acordes II', bossTitle: 'EL FORJADOR DE ACERO', blurb: 'Todos los cambios, Fa y potencia.', bassBlurb: 'Todas las raíces, Fa y línea a tempo.' },
+  strumming: { title: 'Rasgueo II', bossTitle: 'LA GIRA MUNDIAL', blurb: 'Síncopas, semicorcheas y progresiones.', bassBlurb: 'Groove: contratiempos sobre el bombo.' },
+  scales: { title: 'Escalas II', bossTitle: 'EL ECO DE LA TORRE', blurb: 'Otras posiciones, terceras y a tempo.', bassBlurb: 'Otras posiciones y línea caminante.' },
+  techniques: { title: 'Técnicas II', bossTitle: 'LA ESTRELLA FUGAZ', blurb: 'Bends, bend y suelta, mezcla a tempo.', bassBlurb: 'Bends cortos, slides largos y mezcla.' },
+  ear: { title: 'Oído II', bossTitle: 'EL ORÁCULO', blurb: 'Frases sin pista, más largas y rápidas.' },
 };
 /** Besides the boss of its basic module: the advanced modules whose boss it also waits for. */
 const ADVANCED_ALSO_AFTER: Record<string, string[]> = { strumming: ['chords-adv'] };
 
 /** The advanced module of a basic one (see the header): its learn step starts where the basic one stops. */
-function buildAdvanced(s: ModuleSpec): CourseModule {
+function buildAdvanced(s: ModuleSpec, bass: boolean): CourseModule {
   const info = ADVANCED_INFO[s.id];
   const from = highestLevelUsed(s) + 1;
   const learnLevels = Array.from({ length: MAX_LEVEL - from + 1 }, (_, i) => from + i);
@@ -138,7 +138,7 @@ function buildAdvanced(s: ModuleSpec): CourseModule {
     tier: 'advanced',
     base: s.id,
     requiresComplete: [s.id, ...(ADVANCED_ALSO_AFTER[s.id] ?? [])],
-    blurb: info.blurb,
+    blurb: bass ? (info.bassBlurb ?? info.blurb) : info.blurb,
     steps: [
       learn(s.learn, learnLevels),
       practice(s.arcade, ADVANCED_PRACTICE_LEVEL),
@@ -210,7 +210,7 @@ const GUITAR_SPECS: ModuleSpec[] = [
 export const GUITAR_COURSE: Course = {
   family: 'guitar',
   modules: [PREP, ...GUITAR_SPECS.map(build)],
-  advanced: GUITAR_SPECS.map(buildAdvanced),
+  advanced: GUITAR_SPECS.map((s) => buildAdvanced(s, false)),
 };
 
 const BASS_SPECS: ModuleSpec[] = [
@@ -228,7 +228,7 @@ const BASS_SPECS: ModuleSpec[] = [
 export const BASS_COURSE: Course = {
   family: 'bass',
   modules: [PREP, ...BASS_SPECS.map(build)],
-  advanced: BASS_SPECS.map(buildAdvanced),
+  advanced: BASS_SPECS.map((s) => buildAdvanced(s, true)),
 };
 
 export function courseFor(instrument: InstrumentId): Course {
