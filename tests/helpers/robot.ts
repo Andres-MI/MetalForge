@@ -9,6 +9,9 @@ import { Detector, type DetectorEvent } from '../../src/detection/detector';
 import type { Exercise, Target } from '../../src/model/exercise';
 import { INSTRUMENTS, midiAt, pitchRange, positionsFor } from '../../src/model/instrument';
 import { Judge, type JudgeOptions } from '../../src/scoring/judge';
+import { ListenGate } from '../../src/game/listenGate';
+import { echoKick, KICK_VOLUME, renderKickTrack } from '../../src/game/strumming/kick';
+import { kickBeats } from '../../src/game/strumming/pattern';
 import { chordSet } from '../../src/scoring/chordSet';
 import { nearestWrong, shapeOf } from '../../scripts/bench-chords';
 import type { RoundSummary, ScoredTarget } from '../../src/scoring/types';
@@ -46,6 +49,14 @@ export interface RobotOptions {
   /** Chords are verified spectrally (the real path). Default true; false = the old pitch-class verifier. */
   spectralChords?: boolean;
   judge?: JudgeOptions;
+  /**
+   * Bass strumming: the game's kick drum sounds on beats 1 and 3 (mixed into the audio as the speakers would). `'raw'` = the
+   * detector's events go to the judge as they are (what happened before the echo filter); `'filtered'` = through the session's
+   * gate with `echoKick` (what the game does now).
+   */
+  kick?: 'raw' | 'filtered';
+  /** Level of the kick in the audio the microphone hears: the game plays it at `KICK_VOLUME` and the room takes some of it (default `KICK_VOLUME` x 0.5). */
+  kickGain?: number;
 }
 
 export interface RobotRun {
@@ -203,6 +214,14 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
     const tech = renderTechniques(techNotes, { sampleRate: SR, duration: seconds, seed: 7, sustain: 4 });
     for (let i = 0; i < audio.length; i++) audio[i] += tech[i];
   }
+  if (opts.kick) {
+    const kick = renderKickTrack(kickBeats(exercise), exercise.bpm ?? 60, SR);
+    for (let i = 0; i < kick.length && leadIn * SR + i < audio.length; i++) audio[Math.round(leadIn * SR) + i] += kick[i] * (opts.kickGain ?? KICK_VOLUME * 0.5);
+  }
+  const gate = new ListenGate();
+  if (opts.kick === 'filtered') {
+    echoKick(gate, exercise, leadIn, 0);
+  }
   const det = new Detector({ sampleRate: SR, windowSize: inst.windowSize, ...pitchRange(inst) });
   // The game tells the detector which notes the exercise uses, as the real session does.
   det.setExpected(
@@ -231,7 +250,7 @@ export function runRobot(exercise: Exercise, opts: RobotOptions = {}): RobotRun 
   const events: DetectorEvent[] = [];
   const chunk = 128;
   for (let i = 0; i < audio.length; i += chunk) {
-    const ev = det.process(audio.subarray(i, i + chunk));
+    const ev = gate.filter(det.process(audio.subarray(i, i + chunk)));
     events.push(...ev);
     judge.push(ev);
     judge.advance((i + chunk) / SR);

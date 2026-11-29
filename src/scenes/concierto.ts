@@ -13,7 +13,7 @@ import { GAMES } from '../game/registry';
 import { playBuffer } from '../game/scales/backing';
 import { beginGame, showResults, trackEnergy } from '../game/scene';
 import type { GameSession } from '../game/session';
-import { renderKickTrack } from '../game/strumming/kick';
+import { echoKick, KICK_VOLUME, renderKickTrack } from '../game/strumming/kick';
 import { kickBeats } from '../game/strumming/pattern';
 import type { GameSceneData } from '../game/types';
 import type { Exercise } from '../model/exercise';
@@ -84,7 +84,7 @@ export class ConciertoScene extends Phaser.Scene {
     const comboText = drawText(this, W / 2, 24, '', { color: 'dim', align: 'center', depth: 10 });
     const roundText = drawText(this, W - 8, 24, '', { color: 'dim', align: 'right', depth: 10 });
     const stageText = drawText(this, W - 8, 100, '', { color: 'cyan', align: 'right', depth: 11 });
-    drawText(this, W / 2, H - 10, 'A tiempo llena la sala. Limpio = luces. Esc salir', { color: 'dim', align: 'center', depth: 11 });
+    drawText(this, W / 2, H - 10, isBass ? 'Usa AURICULARES por el bombo. Esc salir' : 'A tiempo llena la sala. Limpio = luces. Esc salir', { color: isBass ? 'amber' : 'dim', align: 'center', depth: 11 });
     const chordName = drawText(this, 10, LANE_Y + 6, '', { scale: 2, color: 'foam', depth: 11 });
     const bannerBig = drawText(this, W / 2, 101, '', { scale: 2, color: 'cyan', align: 'center', depth: 14 });
     const bannerSmall = drawText(this, W / 2, 118, '', { color: 'foam', align: 'center', depth: 14 });
@@ -140,7 +140,8 @@ export class ConciertoScene extends Phaser.Scene {
       const ctx = session.input.context;
       if (isBass && ctx) {
         try {
-          backing = playBuffer(ctx, renderKickTrack(kickBeats(ex), ex.bpm ?? 60, ctx.sampleRate), session.clock.beat0Time, 0.45);
+          backing = playBuffer(ctx, renderKickTrack(kickBeats(ex), ex.bpm ?? 60, ctx.sampleRate), session.clock.beat0Time, KICK_VOLUME);
+        echoKick(session.gate, ex, session.clock.beat0Time, session.input.outputLatency());
         } catch {
           backing = null;
         }

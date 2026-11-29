@@ -27,7 +27,10 @@ import { GAMES } from '../game/registry';
 import type { InstrumentId } from '../model/instrument';
 import type { Course, CourseModule, PlacementProbe, Step } from './types';
 
-const learn = (game: string, levels: number[], minStars = 1): Step => ({ id: 'learn', kind: 'learn', game, goals: levels.map((level) => ({ level, minStars })) });
+/** One star is enough in every level but the last: the LAST level of Aprender asks for two (a quarter of the notes is not "learnt"). */
+const learn = (game: string, levels: number[], minStars = 1, lastStars = 2): Step => ({
+  id: 'learn', kind: 'learn', game, goals: levels.map((level, i) => ({ level, minStars: i === levels.length - 1 ? lastStars : minStars })),
+});
 const practice = (game: string, level: number, minStars = 2): Step => ({ id: 'practice', kind: 'practice', game, goals: [{ level, minStars }] });
 const review = (rounds = 2): Step => ({ id: 'review', kind: 'review', rounds, minStars: 2 });
 const boss = (title: string, phases: [string, number][]): Step => ({ id: 'boss', kind: 'boss', title, phases: phases.map(([game, level]) => ({ game, level })), passStars: 2 });
@@ -107,7 +110,10 @@ const STRINGS = (requires: string[]): ModuleSpec => ({
 const CHORDS = (requires: string[], bass: boolean): ModuleSpec => ({
   id: 'chords', title: 'Acordes', skill: 'chords', cabinet: 'forge', accent: 'amber',
   blurb: bass ? 'Raíz, quinta y octava de cada acorde.' : 'Formar acordes abiertos y limpios.',
-  learn: 'forge', arcade: 'wizard', practiceLevel: 3, bossTitle: 'EL HERRERO OSCURO', bossLevels: [4, 4, 5], requires,
+  learn: 'forge', arcade: 'wizard', practiceLevel: 3, bossTitle: 'EL HERRERO OSCURO',
+  // Guitar: the boss reaches Forja level 6 (the first change between two chords), so that Aprender covers it before Rasgueo asks for changes
+  // (Compás 2, Concierto 3 and their boss: Em>Am, Am>E, E>A). On bass level 3 is already a change between two roots.
+  bossLevels: bass ? [4, 4, 5] : [4, 5, 6], requires,
 });
 const SCALES = (requires: string[]): ModuleSpec => ({
   id: 'scales', title: 'Escalas', skill: 'scales', cabinet: 'climb', accent: 'violet', blurb: 'Pentatónica y escala mayor.',

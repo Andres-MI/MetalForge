@@ -9,7 +9,7 @@ import { hearChord } from '../game/chords/hear';
 import { chordLabel, chordToneNames } from '../game/chords/names';
 import { GAMES } from '../game/registry';
 import { beginGame } from '../game/scene';
-import { renderKickTrack } from '../game/strumming/kick';
+import { echoKick, KICK_VOLUME, renderKickTrack } from '../game/strumming/kick';
 import { kickBeats } from '../game/strumming/pattern';
 import { playBuffer } from '../game/scales/backing';
 import type { GameSceneData } from '../game/types';
@@ -76,7 +76,7 @@ export class CompasScene extends Phaser.Scene {
     const lineTexts = [0, 1, 2].map((i) => drawText(this, 206, PANEL_Y + 24 + i * 9, '', { color: 'foam', depth: 10 }));
     const countersText = drawText(this, 206, PANEL_Y + 54, '', { color: 'dim', depth: 10 });
     drawText(this, W / 2, H - 19, isBass ? 'Toca el patrón encajando con el bombo (1 y 3)' : 'Rasguea en cada flecha del patrón', { color: 'foam', align: 'center', depth: 10 });
-    drawText(this, W / 2, H - 10, 'La flecha solo guía la mano: puntúa el momento', { color: 'dim', align: 'center', depth: 10 });
+    drawText(this, W / 2, H - 10, isBass ? 'Usa AURICULARES: el bombo no debe llegar al micro' : 'La flecha solo guía la mano: puntúa el momento', { color: isBass ? 'amber' : 'dim', align: 'center', depth: 10 });
     const noteNow = drawText(this, 10, PANEL_Y + 50, '', { color: 'lime', depth: 10 });
     const g = this.add.graphics().setDepth(9);
 
@@ -226,7 +226,8 @@ export class CompasScene extends Phaser.Scene {
     const ctx = session.input.context;
     if (isBass && ctx) {
       try {
-        backing = playBuffer(ctx, renderKickTrack(kickBeats(ex), ex.bpm ?? 60, ctx.sampleRate), session.clock.beat0Time, 0.45);
+        backing = playBuffer(ctx, renderKickTrack(kickBeats(ex), ex.bpm ?? 60, ctx.sampleRate), session.clock.beat0Time, KICK_VOLUME);
+        echoKick(session.gate, ex, session.clock.beat0Time, session.input.outputLatency());
       } catch {
         backing = null;
       }

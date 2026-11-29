@@ -415,6 +415,10 @@ export interface CourseHook {
   /** Cabinets that are lit and those blinking because their skill is due for review (hub only). */
   lit: string[];
   due: string[];
+  /** Daily review: today's is pending (something due and not done today). Course and hub. */
+  dailyPending?: boolean;
+  /** Hub: the text of the review badge ("Repaso listo", "Repaso hecho", "Repaso al día"). */
+  review?: string;
 }
 
 /** The flow scene (boss, daily/module review, Turbo): where it is and what it says. */

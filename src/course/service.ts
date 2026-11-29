@@ -20,7 +20,7 @@ export interface Loaded {
 const instrumentOf = (store: ProfileStore): InstrumentId => store.profile.instrument ?? 'guitar';
 
 export function derive(store: ProfileStore, blob: unknown): CourseState {
-  return deriveCourse(courseFor(instrumentOf(store)), blob, { calibrated: store.profile.settings.latencyOffset !== undefined, open: hooks.courseOpen });
+  return deriveCourse(courseFor(instrumentOf(store)), blob, { calibrated: store.profile.settings.latencyOffset !== undefined, open: hooks.courseOpen, now: Date.now() });
 }
 
 /** Reads the progress blob; the first time, an old profile's arcade records are turned into level records (see `migrateLegacy`). */

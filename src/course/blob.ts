@@ -13,7 +13,12 @@ export interface LevelRecord {
   stars: number;
   plays: number;
   at: number;
+  /** Plays in a row under `PASS_STARS` stars, up to now (0 after a pass). Older profiles have none: it reads as 0. */
+  fails?: number;
 }
+
+/** Stars a round needs to count as passed (what Practicar and the boss ask for). */
+export const PASS_STARS = 2;
 
 export interface Placement {
   at: number;
@@ -72,6 +77,8 @@ export function readLevels(blob: unknown): Record<string, LevelRecord> {
     const stars = num(v.stars);
     if (stars === null) continue;
     out[k] = { stars: Math.min(3, Math.max(0, Math.round(stars))), plays: Math.max(0, Math.round(num(v.plays) ?? 1)), at: num(v.at) ?? 0 };
+    const fails = num(v.fails);
+    if (fails !== null && fails > 0) out[k].fails = Math.round(fails);
   }
   return out;
 }
@@ -85,7 +92,11 @@ export function writeLevel(blob: unknown, gameId: string, level: number, stars: 
   const base = clone(blob);
   const levels = isObj(base.levels) ? { ...base.levels } : {};
   const prev = readLevel(base, gameId, level);
-  levels[levelKey(gameId, level)] = { stars: Math.max(prev?.stars ?? 0, Math.min(3, Math.max(0, Math.round(stars)))), plays: (prev?.plays ?? 0) + 1, at: now };
+  const got = Math.min(3, Math.max(0, Math.round(stars)));
+  const rec: LevelRecord = { stars: Math.max(prev?.stars ?? 0, got), plays: (prev?.plays ?? 0) + 1, at: now };
+  const fails = got >= PASS_STARS ? 0 : (prev?.fails ?? 0) + 1;
+  if (fails > 0) rec.fails = fails;
+  levels[levelKey(gameId, level)] = rec;
   base.levels = levels;
   return base;
 }

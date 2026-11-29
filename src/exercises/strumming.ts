@@ -29,7 +29,7 @@
  * spectral check (~0.23 s) is not disturbed by the next strum.
  *
  * itemIds: "strumming:Em" / "strumming:Em>Am" for the first stroke of a chord (the change into Am), and "strumming:beat",
- * "strumming:upbeat", "strumming:syncopation", "strumming:sixteenth" for the other strokes.
+ * "strumming:upbeat", "strumming:rests" (an off-beat stroke after a rest, level 5-7), "strumming:syncopation" (level 8+), "strumming:sixteenth" for the other strokes.
  */
 import { INSTRUMENTS, midiAt } from '../model/instrument';
 import type { Exercise, Target } from '../model/exercise';
@@ -137,11 +137,14 @@ function chordSequence(spec: Spec, level: number, bass: boolean, n: number, r: (
 /** Shortest distance (beats) between a chord's first stroke and the next stroke: the spectral check needs ~0.23 s alone. */
 export const CHORD_CLEARANCE = 0.5;
 
-/** Rhythm item of a stroke that does not start a chord. */
-function strokeItem(offset: number, bar: readonly number[]): string {
+/**
+ * Rhythm item of a stroke that does not start a chord. An off-beat stroke whose beat is not played is a "syncopation" only in the
+ * syncopated patterns (level 8+); in the patterns of the rests level (5) it is the stroke that comes after a silence: "rests".
+ */
+function strokeItem(offset: number, bar: readonly number[], rests: boolean): string {
   const frac = offset - Math.floor(offset);
   if (frac === 0) return 'beat';
-  if (frac === 0.5) return bar.includes(Math.floor(offset)) ? 'upbeat' : 'syncopation';
+  if (frac === 0.5) return bar.includes(Math.floor(offset)) ? 'upbeat' : rests ? 'rests' : 'syncopation';
   return 'sixteenth';
 }
 
@@ -181,7 +184,7 @@ export function generateStrumming(opts: GenerateOptions): Exercise {
       const segIndex = segBase + seg;
       const name = seq[segIndex];
       const prev = segIndex > 0 ? seq[segIndex - 1] : '';
-      const itemId = starts ? (prev && prev !== name ? `strumming:${prev}>${name}` : `strumming:${name}`) : `strumming:${strokeItem(off, inBar)}`;
+      const itemId = starts ? (prev && prev !== name ? `strumming:${prev}>${name}` : `strumming:${name}`) : `strumming:${strokeItem(off, inBar, RESTS.includes(pattern))}`;
       const t: Target = { itemId, kind: { type: 'attack' }, beat, chord: segIndex };
       if (!bass) {
         if (starts) {

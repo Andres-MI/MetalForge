@@ -6,7 +6,7 @@ import type Phaser from 'phaser';
 import type { Flow, PhaseOutcome } from '../course/flow';
 import { advance, bossFlow, reviewFlow, turboFlow, turboStartLevel } from '../course/flow';
 import { dueBySkill, planReview, type ReviewPlan } from '../course/review';
-import { highestCleared, unlockedSkills } from '../course/progress';
+import { highestCleared, unlockedSkills, type CourseState, type NextStep } from '../course/progress';
 import { load, recordFlow, recordLevel } from '../course/service';
 import type { BossStep, PlayStep, ReviewStep } from '../course/types';
 import { profileStore } from '../engine/kit';
@@ -61,6 +61,23 @@ export async function startDailyReview(scene: Phaser.Scene): Promise<boolean> {
   if (!scene.scene.isActive() || plan.rounds.length === 0) return false;
   beginFlow(scene, reviewFlow(plan, 'daily', 'REPASO DE HOY', 'cyan', now), mastery);
   return true;
+}
+
+/**
+ * What "Siguiente paso" shows and starts: today's review FIRST when something is due and it has not been done today (`CourseState.daily`),
+ * else the next step of the course. `step` is the module step (null when the course is complete).
+ */
+export function nextOffer(state: CourseState): { label: string; daily: boolean; step: NextStep | null } | null {
+  if (state.daily.pending) return { label: 'Repaso de hoy', daily: true, step: state.next };
+  return state.next ? { label: state.next.label, daily: false, step: state.next } : null;
+}
+
+/** Starts what `nextOffer` says. Resolves to an error message to show, or null. */
+export async function startOffer(scene: Phaser.Scene, state: CourseState): Promise<string | null> {
+  const offer = nextOffer(state);
+  if (!offer) return null;
+  if (offer.daily) return (await startDailyReview(scene)) ? null : 'No hay nada que repasar hoy.';
+  return startStep(scene, offer.step!.moduleId, offer.step!.stepId);
 }
 
 /** Number of weak items per skill and in total (hub badge). */

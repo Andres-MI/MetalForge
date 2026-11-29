@@ -135,12 +135,12 @@ de construcción y sus prompts en `docs/FASES.md`.
   falsa para pruebas): instrumento, ajustes y un blob de progreso opaco por instrumento.
 - `src/ui/` — `palette.ts` es la única fuente de colores (claves + `paletteInt`); `style.css` centra el lienzo.
 - `scripts/` — banco de detección y pruebas en navegador.
-- `src/exercises/techniques.ts` (dentro de `src/exercises/`) — técnicas: objetivos `technique` (`path` = notas, la primera se púa y el resto se alcanza sin pulsar; `slide`,
+- `src/exercises/techniques.ts` (dentro de `src/exercises/`) — técnicas (itemIds gruesos: `techniques:slide:s3`, `techniques:legato:s3` para hammer/pull/ligados, `techniques:bend:s3:+1[:r]`; sin trastes, ver `docs/DISENO.md`): objetivos `technique` (`path` = notas, la primera se púa y el resto se alcanza sin pulsar; `slide`,
   `hammer`, `pull`, `legato` en serie, `bend` con `semitones` y `release`). Niveles: slide de 2 trastes, slide largo, hammer-on, pull-off, ligados en serie, bend de
   medio tono, bend de un tono, bend y suelta, mezcla, mezcla a tempo (el único con reloj: pulso cada 3 beats y `beats` = 2 para la técnica). El bajo no hace bends de
   un tono: el nivel 7 pide slides de 4-5 trastes y el 8 es bend de medio tono y suelta. `techniqueName` da el nombre en español.
 - `src/exercises/` — generadores puros y deterministas por semilla (`generate(skill, {instrument, level 1..10, seed,
-  length})`): ritmo, trastes, cuerdas, acordes, escalas y rasgueo (`strumming.ts`: progresión + patrón de rasgueo en 4/4, `length` = compases; guitarra = un objetivo `chord` en el primer golpe de cada acorde y `attack` en los demás, bajo = notas raíz/quinta/octava de `bassNotes`; la flecha abajo/arriba solo es guía visual y no se puntúa; las semicorcheas van en la «e» y la «a» sin dos seguidas porque el detector no separa rasgueos a menos de ~0,2 s). Cada nivel añade UNA dificultad; `itemId` estables. El bajo tiene plan propio de acordes
+  length})`): ritmo, trastes, cuerdas, acordes, escalas y rasgueo (`strumming.ts`: progresión + patrón de rasgueo en 4/4, `length` = compases; guitarra = un objetivo `chord` en el primer golpe de cada acorde y `attack` en los demás, bajo = notas raíz/quinta/octava de `bassNotes`; la flecha abajo/arriba solo es guía visual y no se puntúa; un golpe a contratiempo tras un silencio (niveles 5-7) es `strumming:rests` y `strumming:syncopation` solo sale desde el 8; las semicorcheas van en la «e» y la «a» sin dos seguidas porque el detector no separa rasgueos a menos de ~0,2 s). Cada nivel añade UNA dificultad; `itemId` estables. El bajo tiene plan propio de acordes
   (`BASS_SPECS`, raíz-quinta-octava en forma cerrada) y `levelLabel(skill, level, instrument)` sus etiquetas. Los objetivos de
   acorde llevan `chord` (ordinal) para agrupar repeticiones. Criterios didácticos en `docs/DISENO.md`.
   Las zonas (`fretsZone`, `stringsZone`, `scalesZone`) no repiten tono: se prueba en `tests/exercises.test.ts`.
@@ -166,6 +166,12 @@ de construcción y sus prompts en `docs/FASES.md`.
   y busca el nivel y la semilla cuyo ejercicio contiene más de ellos), `placement.ts` (qué prueba toca y qué desbloquea el resultado),
   `flow.ts` (jefe, repaso y Turbo como una cadena de juegos existentes: estado puro), `describe.ts` (texto neutro de un objetivo) y
   `service.ts` (lee y escribe el blob a través del `ProfileStore`).
+  Auditoría pedagógica (`tests/course-audit.test.ts`): `data.ts` `learn(...)` pide 2 estrellas en el ÚLTIMO nivel de Aprender (los demás 1); Acordes de guitarra tiene jefe `[4, 5, 6]` (Aprender llega a Forja 6, el
+  primer cambio; Rasgueo pide cambios); `progress.ts` abre el jefe con Aprender completo (`ModuleStatus.learnDone`) y la práctica, `LevelRecord.fails` (blob; `PASS_STARS` = 2) cuenta las partidas seguidas sin pasar y con
+  `PRACTICE_FAILS` (3) `NextStep.remedy` recomienda Repasar o Aprender (`remedyFor`); `CourseContext.now` activa `CourseState.daily` (`review.ts` `dailyStatus`: `due` sin lo visto hace menos de un día, `doneToday`
+  por `course.review.lastAt`, `pending`); `lock.ts` (`lockText`, puro) escribe por qué algo está cerrado; `courseNav.ts` `nextOffer`/`startOffer` ofrecen primero el repaso de hoy si está pendiente (curso, resultados, puentes).
+  `review.ts`: `skillUrgency` = media de debilidad + `STALE_BONUS_PER_DAY` por día sin ver la habilidad; `isLegacyItemId` ignora los itemIds viejos de Técnicas (con trastes) que quedan huérfanos en el dominio; un repaso de módulo
+  rellena hasta `minRounds` con práctica de su habilidad y las anteriores.
   Orden del curso (nueve módulos con habilidad; razones en `docs/DISENO.md`): guitarra Ritmo, Trastes, Mástil, Cuerdas, Acordes, Rasgueo, Escalas, Técnicas, Oído;
   bajo Ritmo, Trastes, Mástil, Cuerdas, Escalas, Acordes, Rasgueo, Técnicas, Oído. `requires` es UN módulo (cuya práctica hay que superar), no la fila de arriba:
   Mástil y Cuerdas cuelgan de Trastes, Rasgueo de Acordes, Técnicas y Oído de Escalas. Los módulos nuevos usan práctica nivel 3 y jefes `[4,5,5]`
@@ -211,12 +217,12 @@ de construcción y sus prompts en `docs/FASES.md`.
   con aviso; `pace.ts` tiempo de caída adaptativo con la misma regla que Ninja; el nivel 10 «a tempo» se juega sin reloj en el arcade, `untimedWave`).
   Sprites en `src/art/sprites-fretboard.ts`; escenas `cartografo` y `codigo`.
   `strumming/` (Compás y Concierto): `pattern.ts` (lee el ejercicio: `strokesOf` con la flecha de cada golpe y el primero de su acorde, `segmentsOf`, `kickBeats`) y
-  `kick.ts` (bombo sintetizado del bajo, beats 1 y 3, por altavoces: con auriculares); `concierto/` guarda las reglas puras del arcade de rasgueo: `state.ts`
+  `kick.ts` (bombo sintetizado del bajo, beats 1 y 3, por altavoces a `KICK_VOLUME` 0,35: con auriculares, y la escena lo avisa; `echoKick` registra en la puerta de escucha el eco del bombo: `ListenGate.echo` descarta SOLO la nota con el tono del bombo, `KICK_MIDI` 34, dentro de su golpe y sin cerrar la puerta, porque el jugador toca encima; el robot de las pruebas lo mezcla con `kick: 'raw' | 'filtered'`); `concierto/` guarda las reglas puras del arcade de rasgueo: `state.ts`
   (`ConciertoRun`: energía del público 0..100, etapas garaje → bar → sala → estadio, luces por cambio limpio, golpes sobre un acorde fallado = `muffled`, reinicio
   más lento al vaciarse la sala, 3 canciones) y `pace.ts` (tempo adaptativo de `salto/pace.ts`). El `Judge` acepta ejercicios MIXTOS (`chord` + `attack`): las cuerdas
   de un rasgueo no cuentan como ataques nuevos, el `strum` solo comprueba los `chord` y `currentChordIndex` (también en `GameSession`) dice qué acorde vigila el detector.
   Sprites en `src/art/sprites-strumming.ts`.
-  `listenGate.ts` (`ListenGate`, `gateSound`): lo que el propio juego hace sonar (una frase, las teclas H de «oír la nota»/«oír el acorde», «oír la escala») sale por los altavoces y el micrófono
+  `listenGate.ts` (`ListenGate`, `gateSound`; `echo(from, to, match)` = sonido del juego sobre el que el jugador toca, solo cae lo que `match` reconoce): lo que el propio juego hace sonar (una frase, las teclas H de «oír la nota»/«oír el acorde», «oír la escala») sale por los altavoces y el micrófono
   puede oírlo, así que `GameSession.gate` descarta antes del Judge, de los gráficos y de los parásitos todo evento cuyo `time` caiga entre el inicio del sonido y su final + latencia de salida + 300 ms
   de cola; `hearNote`/`hearChord` reciben la sesión y cierran la puerta solos. `ear/phrase.ts`: `phraseTiming` (puro), `renderPhrase` y `playPhrase` (toca con el sintetizador y cierra la puerta;
   `opensAt` es cuándo empieza el turno del jugador). Eco (`scenes/eco.ts`, aprender): la medusa toca la frase, tú la repites; nota equivocada = se marca cuál y la frase suena desde ella; H la repite entera;

@@ -9,7 +9,7 @@ import type { ResultsData } from '../game/scene';
 import { fmtMs, panel, star, STAR_SIZE } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { load, recordLevel } from '../course/service';
-import { completePhase, isFlowResult, startStep } from './courseNav';
+import { completePhase, isFlowResult, nextOffer, startOffer } from './courseNav';
 import { fit } from './flow';
 
 const BTN_H = 20;
@@ -123,7 +123,9 @@ export class ResultsScene extends Phaser.Scene {
       change = null;
     }
     if (!this.scene.isActive()) return;
-    const next = change ? (await load(store)).state.next : null;
+    const loaded = change ? await load(store) : null;
+    const next = loaded?.state.next ?? null;
+    const offer = loaded ? nextOffer(loaded.state) : null;
     if (!this.scene.isActive()) return;
     const titles = change?.unlocked.map((m) => m.title) ?? [];
     const done = change?.completed.map((m) => m.title) ?? [];
@@ -140,9 +142,9 @@ export class ResultsScene extends Phaser.Scene {
       { id: 'repeat', label: 'Repetir', enabled: true, act: () => this.go({ ...data.params, seed: undefined }) },
       { id: 'next', label: 'Sig. nivel', enabled: !last, act: () => this.go({ ...data.params, level: data.level + 1, seed: undefined }) },
     ];
-    if (next) this.buttons.push({ id: 'step', label: 'Sig. paso', enabled: true, act: () => void this.goStep(next.moduleId, next.stepId) });
+    if (loaded && offer) this.buttons.push({ id: 'step', label: 'Sig. paso', enabled: true, act: () => void this.goStep(loaded.state) });
     this.buttons.push({ id: 'hub', label: 'Salón', enabled: true, act: () => this.scene.start('hub') });
-    if (next) placeText(this.hint, W / 2, H - 10, `P siguiente paso: ${next.label}`, { color: 'cyan', align: 'center' });
+    if (offer) placeText(this.hint, W / 2, H - 10, fit(`P siguiente paso: ${offer.label}`, W - 16), { color: offer.daily ? 'lime' : 'cyan', align: 'center' });
     this.layoutButtons();
   }
 
@@ -189,10 +191,10 @@ export class ResultsScene extends Phaser.Scene {
     if (b?.enabled) b.act();
   }
 
-  private async goStep(moduleId: string, stepId: string): Promise<void> {
+  private async goStep(state: Parameters<typeof startOffer>[1]): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    const err = await startStep(this, moduleId, stepId);
+    const err = await startOffer(this, state);
     if (err) this.busy = false;
   }
 

@@ -135,7 +135,7 @@ describe('desbloqueo y progreso derivado', () => {
   it('las estrellas guardan la mejor marca y cuentan jugadas', () => {
     let b = writeLevel({}, 'pulso', 2, 3, 1);
     b = writeLevel(b, 'pulso', 2, 1, 2);
-    expect(readLevels(b)['pulso:2']).toEqual({ stars: 3, plays: 2, at: 2 });
+    expect(readLevels(b)['pulso:2']).toEqual({ stars: 3, plays: 2, at: 2, fails: 1 });
   });
 
   it('un nivel de práctica con estrellas da por cumplidos los niveles de aprender iguales o menores', () => {
@@ -146,7 +146,7 @@ describe('desbloqueo y progreso derivado', () => {
     expect(s.next?.stepId).toBe('review');
   });
 
-  it('aprender pide una estrella en cada nivel y recomienda el primero que falta', () => {
+  it('aprender pide una estrella en cada nivel salvo el último, que pide dos, y recomienda el primero que falta', () => {
     let b: unknown = { course: { tuner: true } };
     b = star(b, 'pulso', 1, 1);
     b = star(b, 'pulso', 2, 1);
@@ -157,10 +157,13 @@ describe('desbloqueo y progreso derivado', () => {
     b = star(b, 'pulso', 3, 1);
     b = star(b, 'pulso', 4, 1);
     b = star(b, 'pulso', 5, 1);
+    // una estrella en el último nivel de Aprender no basta: se repite ese nivel
+    expect(state(b).next).toMatchObject({ stepId: 'learn', level: 5, game: 'pulso' });
+    b = star(b, 'pulso', 5, 2);
     expect(state(b).next?.stepId).toBe('practice');
   });
 
-  it('repasar necesita haber jugado el módulo y jefe necesita la práctica hecha', () => {
+  it('repasar necesita haber jugado el módulo y jefe necesita Aprender y la práctica hechos', () => {
     const fresh = state({ course: { tuner: true } }).modules[1];
     expect(fresh.steps.find((x) => x.id === 'review')?.open).toBe(false);
     expect(fresh.steps.find((x) => x.id === 'boss')?.open).toBe(false);
@@ -168,7 +171,9 @@ describe('desbloqueo y progreso derivado', () => {
     expect(played.steps.find((x) => x.id === 'review')?.open).toBe(true);
     expect(played.steps.find((x) => x.id === 'boss')?.open).toBe(false);
     const practiced = state(star({}, 'salto', 3, 2)).modules[1];
-    expect(practiced.steps.find((x) => x.id === 'boss')?.open).toBe(true);
+    expect(practiced.steps.find((x) => x.id === 'boss')?.open).toBe(false); // Aprender is not done yet
+    const both = state(star(star(star({}, 'salto', 3, 2), 'pulso', 4, 1), 'pulso', 5, 2)).modules[1];
+    expect(both.steps.find((x) => x.id === 'boss')?.open).toBe(true);
   });
 
   it('el jefe pasado completa el módulo; sin pasar no', () => {
@@ -444,7 +449,8 @@ describe('repaso', () => {
 
   it('el repaso de módulo siempre incluye la habilidad del módulo aunque no haya nada flojo', () => {
     const plan = planReview({ now: NOW, instrument: 'guitar', mastery: emptyMastery(), skills: ['rhythm'], must: { skill: 'rhythm', level: 3 }, maxRounds: 2 });
-    expect(plan.rounds).toHaveLength(1);
+    // minRounds defaults to the number of rounds asked (2): the second one is more practice of the module (see tests/course-audit.test.ts)
+    expect(plan.rounds).toHaveLength(2);
     expect(plan.rounds[0]).toMatchObject({ skill: 'rhythm', mode: 'learn', level: 3, gameId: 'pulso' });
   });
 

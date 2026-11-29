@@ -59,7 +59,7 @@ export class HubScene extends Phaser.Scene {
   private infos: CabInfo[] = [];
   private turboBest: TurboRecord | null = null;
   private songCount = 0;
-  private dueTotal = 0;
+  private reviewText = '';
   private ready = false;
 
   constructor() {
@@ -120,7 +120,6 @@ export class HubScene extends Phaser.Scene {
       if (!this.scene.isActive()) return;
       const course = courseFor(l.instrument);
       const due = dueBySkill(l.mastery, Date.now(), unlockedSkills(l.state));
-      this.dueTotal = Object.values(due).reduce((s, n) => s + (n ?? 0), 0);
       const bestOf = (game: string | undefined) => (game ? bestFor(l.blob, game) : null);
       this.infos = HUB_GAMES.map((g) => {
         const mod = moduleOfCabinet(course, g.id);
@@ -142,13 +141,18 @@ export class HubScene extends Phaser.Scene {
         if (this.scene.isActive() && this.ready) this.showInfo(HUB_GAMES[this.index], this.infos[this.index]);
       });
       HUB_GAMES.forEach((game, i) => this.addCabinet(game, i));
-      placeText(this.reviewBadge, W - 8, 8, this.dueTotal > 0 ? `Repaso: ${this.dueTotal} (R)` : 'Repaso al día', { color: this.dueTotal > 0 ? 'lime' : 'dim', align: 'right' });
+      // No big number (a whole session of new things used to show ~200): ready / done today / up to date.
+      const daily = l.state.daily;
+      this.reviewText = daily.pending ? 'Repaso listo' : daily.doneToday ? 'Repaso hecho' : 'Repaso al día';
+      placeText(this.reviewBadge, W - 8, 8, this.reviewText, { color: daily.pending ? 'lime' : 'dim', align: 'right' });
       hooks.course = {
         modules: l.state.modules.map((m) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) })),
         unlocked: l.state.unlocked,
         next: l.state.next ? `${l.state.next.moduleId}:${l.state.next.stepId}` : null,
         lit: HUB_GAMES.filter((_, i) => this.infos[i].lit).map((g) => g.id),
         due: HUB_GAMES.filter((_, i) => this.infos[i].due > 0).map((g) => g.id),
+        dailyPending: l.state.daily.pending,
+        review: this.reviewText,
       };
       this.ready = true;
       this.select(this.index, true);
