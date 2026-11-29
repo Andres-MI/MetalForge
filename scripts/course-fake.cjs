@@ -602,7 +602,97 @@ async function scenarioCards(browser) {
   await ctx.close();
 }
 
-const SCENARIOS = { cards: scenarioCards, fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement, newmods: scenarioNewModules, turbonew: scenarioTurboNew };
+// ---- Avanzado ------------------------------------------------------------------------------------------------------
+const PAIRS = [['rhythm', 'pulso', 'salto'], ['frets', 'fireflies', 'ninja'], ['fretboard', 'cartografo', 'codigo'], ['strings', 'telar', 'portero'], ['chords', 'forge', 'wizard'], ['strumming', 'compas', 'concierto'], ['scales', 'climb', 'tower'], ['techniques', 'diana', 'cohete'], ['ear', 'eco', 'contrasena']];
+
+/** A blob of a player who finished the basic course (and, with `advanced`, the advanced round too). */
+function courseDoneBlob(now, advanced) {
+  const lvl = (stars) => ({ stars, plays: 2, at: now });
+  const levels = {};
+  const steps = {};
+  const top = advanced ? 10 : 6;
+  for (const [id, learn, arcade] of PAIRS) {
+    for (let l = 1; l <= top; l++) levels[`${learn}:${l}`] = lvl(3);
+    for (let l = 3; l <= (advanced ? 10 : 6); l++) levels[`${arcade}:${l}`] = lvl(3);
+    steps[`${id}:boss`] = { stars: 3, at: now };
+    if (advanced) steps[`${id}-adv:boss`] = { stars: 3, at: now };
+  }
+  return { mastery: { version: 1, items: {} }, levels, arcadeBest: {}, course: { manual: [], steps, tuner: true, migrated: true, cards: ['prep', ...PAIRS.map((p) => p[0])], placement: { at: now, skipped: true, skills: {} } } };
+}
+
+/** Avanzado: the basic course done opens Ritmo II first and the rest; the course screen has its own page (A); a card comes first; Rasgueo II waits for Acordes II; all done leads to Canciones and Turbo. */
+async function scenarioAdvanced(browser) {
+  const { ctx, page, errors } = await freshHub(browser);
+  await skipPlacement(page);
+  const now = await ev(page, () => Date.now());
+  await setBlob(page, courseDoneBlob(now, false));
+  await page.keyboard.press('u');
+  await L.waitScene(page, 'course');
+  await page.waitForFunction(() => window.__metalforge.course && window.__metalforge.course.advanced, null, { timeout: 5000 });
+  const c = await hooks(page, 'course');
+  check(c.tier === 'advanced', `advanced: the screen did not open on the advanced page (${c.tier})`);
+  check(c.next === 'rhythm-adv:learn', `advanced: next ${c.next}`);
+  check(c.modules.every((m) => m.id === 'prep' || m.complete), `advanced: basic course not complete ${JSON.stringify(c.modules.map((m) => m.id + m.complete))}`);
+  const open = c.advanced.filter((m) => m.unlocked).map((m) => m.id);
+  check(c.advanced.length === 9 && open.length === 8 && !open.includes('strumming-adv'), `advanced: open ${open}`);
+  out.advanced = { next: c.next, open, ids: c.advanced.map((m) => m.id) };
+  await shot(page, 'avanzado-01-pagina');
+  // A changes the page and back.
+  await page.keyboard.press('a');
+  await page.waitForTimeout(250);
+  check((await hooks(page, 'course')).tier === 'basic', 'advanced: A did not go back to the basic page');
+  await shot(page, 'avanzado-02-basico');
+  await page.keyboard.press('a');
+  await page.waitForTimeout(250);
+  // The selected step is the recommended one; a locked advanced step shakes and explains.
+  check((await ev(page, () => window.__metalforge.selected)) === 'rhythm-adv:learn', 'advanced: not on the recommended step');
+  check(await L.pressUntil(page, 'ArrowDown', 'strumming-adv:learn'), 'advanced: cannot reach Rasgueo II');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  check((await L.scene(page)) === 'course', 'advanced: a locked advanced step opened something');
+  await shot(page, 'avanzado-03-bloqueado');
+  // The first step: its card (advanced cards are new) and then the game at level 6 (the first one the basic learn step does not cover).
+  await L.pressUntil(page, 'ArrowUp', 'rhythm-adv:learn');
+  await page.keyboard.press('Enter');
+  await L.waitScene(page, 'card');
+  const card = await hooks(page, 'card');
+  check(card.id === 'rhythm-adv', `advanced: card ${card.id}`);
+  await shot(page, 'avanzado-04-tarjeta');
+  await L.dismissCards(page);
+  await L.waitScene(page, 'pulso');
+  await page.waitForTimeout(500);
+  check((await ev(page, () => window.__metalforge.heard !== undefined)) !== undefined, 'advanced: no pulso hook');
+  await shot(page, 'avanzado-05-pulso-nivel6');
+  await page.keyboard.press('Escape');
+  await L.waitAny(page, ['hub', 'levelselect', 'modechoice', 'course', 'results']);
+  check(errors.length === 0, `advanced: console errors ${errors}`);
+  await ctx.close();
+
+  // Everything done: the last line points to Canciones and Turbo, and C / T go there.
+  const done = await freshHub(browser);
+  await skipPlacement(done.page);
+  const now2 = await ev(done.page, () => Date.now());
+  await setBlob(done.page, courseDoneBlob(now2, true));
+  await done.page.keyboard.press('u');
+  await L.waitScene(done.page, 'course');
+  await done.page.waitForFunction(() => window.__metalforge.course && window.__metalforge.course.advanced, null, { timeout: 5000 });
+  const cd = await hooks(done.page, 'course');
+  check(cd.next === null, `advanced: next after everything ${cd.next}`);
+  check(cd.advanced.every((m) => m.complete), 'advanced: not every advanced module complete');
+  await shot(done.page, 'avanzado-06-curso-completo');
+  await done.page.keyboard.press('c');
+  await L.waitScene(done.page, 'songs');
+  await done.page.keyboard.press('Escape');
+  await L.waitHubReady(done.page);
+  await done.page.keyboard.press('u');
+  await L.waitScene(done.page, 'course');
+  await done.page.keyboard.press('t');
+  await L.waitScene(done.page, 'turbo');
+  check(done.errors.length === 0, `advanced: console errors (done) ${done.errors}`);
+  await done.ctx.close();
+}
+
+const SCENARIOS = { cards: scenarioCards, advanced: scenarioAdvanced, fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement, newmods: scenarioNewModules, turbonew: scenarioTurboNew };
 
 (async () => {
   const browser = await L.launchBrowser();

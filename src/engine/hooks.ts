@@ -419,6 +419,9 @@ export interface CardHook {
 export interface CourseHook {
   /** Per module: id, open?, boss passed?, why it is open, and each step's id with done/open. */
   modules: { id: string; unlocked: boolean; complete: boolean; reason: string | null; steps: { id: string; done: boolean; open: boolean }[] }[];
+  /** The advanced round (key A on the course screen) and the page on screen. */
+  advanced?: { id: string; unlocked: boolean; complete: boolean; reason: string | null; steps: { id: string; done: boolean; open: boolean }[] }[];
+  tier?: 'basic' | 'advanced';
   unlocked: string[];
   /** "rhythm:learn" or null. */
   next: string | null;

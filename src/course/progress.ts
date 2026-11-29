@@ -14,6 +14,7 @@ import { MAX_LEVEL } from '../exercises/common';
 import { readCourse, readLevels, type CourseBlob } from './blob';
 import { placementCredit } from './placement';
 import { dailyStatus, type DailyStatus } from './review';
+import { allModules } from './data';
 import type { BossStep, Course, CourseModule, PlayStep, Step } from './types';
 
 export type UnlockReason = 'start' | 'requires' | 'placement' | 'manual';
@@ -62,6 +63,8 @@ export interface NextStep {
 
 export interface CourseState {
   course: Course;
+  /** The advanced round (see the header of data.ts), one status per advanced module in course order. */
+  advanced: ModuleStatus[];
   /** The daily review: how much is due and whether today's is done. Only filled when the context carries `now` (else nothing is due). */
   daily: DailyStatus;
   modules: ModuleStatus[];
@@ -78,6 +81,11 @@ export interface CourseContext {
   /** Current time (ms): turns on the daily review status (`CourseState.daily`). Left out in the pure tests of the course. */
   now?: number;
 }
+
+/** What the course screen says once the whole course (basic and advanced) is complete: it leads to Canciones and Turbo. */
+export const COURSE_DONE = 'Curso completo: Canciones (C) y Turbo (T).';
+/** The same for screens without those keys (results, bridges): the hall has both machines. */
+export const COURSE_DONE_SHORT = 'Curso completo: prueba Canciones y Turbo en el salón.';
 
 /** Practicar failed this many times in a row (rounds under two stars at its level): "Siguiente paso" stops repeating it and sends the player back. */
 export const PRACTICE_FAILS = 3;
@@ -115,10 +123,6 @@ function firstUnmetLevel(blob: unknown, step: PlayStep): number {
   return step.goals[step.goals.length - 1].level;
 }
 
-function playedSkill(blob: unknown, mod: CourseModule): boolean {
-  const levels = readLevels(blob);
-  return Object.keys(levels).some((k) => GAMES[k.split(':')[0]]?.skill === mod.skill);
-}
 
 /**
  * Practicar failed `PRACTICE_FAILS` times in a row at its level: instead of "repeat it" (forever), the recommendation sends the player back
@@ -141,23 +145,25 @@ function remedyFor(blob: unknown, rec: CourseBlob, ms: ModuleStatus, st: StepSta
   return null;
 }
 
+/** Any level of the module's skill from `firstLevel` up has a record (an advanced review needs something played from its own levels, not just the basic ones). */
+function playedFrom(blob: unknown, skill: CourseModule['skill'], firstLevel: number): boolean {
+  return Object.keys(readLevels(blob)).some((k) => {
+    const [game, level] = k.split(':');
+    return GAMES[game]?.skill === skill && Number(level) >= firstLevel;
+  });
+}
+
 export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext): CourseState {
   const rec: CourseBlob = readCourse(blob);
   const practiceDone = new Map<string, boolean>();
-  for (const m of course.modules) {
+  for (const m of allModules(course)) {
     const p = m.steps.find((s): s is PlayStep => s.kind === 'practice');
     practiceDone.set(m.id, !!p && goalsMet(blob, p) === p.goals.length);
   }
 
   const fresh = !rec.tuner && Object.keys(readLevels(blob)).length === 0;
-  const modules: ModuleStatus[] = course.modules.map((m) => {
-    let reason: UnlockReason | null = null;
-    if (m.requires.length === 0) reason = 'start';
-    else if (m.requires.every((r) => practiceDone.get(r))) reason = 'requires';
-    else if (m.skill && (rec.placement?.skills[m.skill] ?? 0) >= 1) reason = 'placement';
-    else if (rec.manual.includes(m.id) || ctx.open) reason = 'manual';
+  const statusOf = (m: CourseModule, reason: UnlockReason | null): ModuleStatus => {
     const unlocked = reason !== null;
-
     const learnStep = m.steps.find((s): s is PlayStep => s.kind === 'learn');
     const learnDone = !!learnStep && goalsMet(blob, learnStep) === learnStep.goals.length;
     const steps: StepStatus[] = m.steps.map((s): StepStatus => {
@@ -172,7 +178,7 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
       }
       if (s.kind === 'review') {
         const done = (rec.steps[key]?.stars ?? 0) >= s.minStars;
-        const anyPlay = playedSkill(blob, m) || (m.skill !== null && (rec.placement?.skills[m.skill] ?? 0) > 0);
+        const anyPlay = playedFrom(blob, m.skill, learnStep?.goals[0].level ?? 1) || (m.tier !== 'advanced' && m.skill !== null && (rec.placement?.skills[m.skill] ?? 0) > 0);
         return { key, id: s.id, kind: s.kind, label: STEP_LABEL.review, done, open: unlocked && anyPlay, progress: done ? 1 : 0 };
       }
       const done = (rec.steps[key]?.stars ?? 0) >= (s as BossStep).passStars;
@@ -180,10 +186,31 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
     });
     const complete = m.skill === null ? steps.every((s) => s.done) : !!steps.find((s) => s.id === 'boss')?.done;
     return { module: m, unlocked, reason, complete, learnDone, practiceDone: !!practiceDone.get(m.id), steps, progress: steps.reduce((a, s) => a + s.progress, 0) / steps.length };
+  };
+
+  const modules: ModuleStatus[] = course.modules.map((m) => {
+    let reason: UnlockReason | null = null;
+    if (m.requires.length === 0) reason = 'start';
+    else if (m.requires.every((r) => practiceDone.get(r))) reason = 'requires';
+    else if (m.skill && (rec.placement?.skills[m.skill] ?? 0) >= 1) reason = 'placement';
+    else if (rec.manual.includes(m.id) || ctx.open) reason = 'manual';
+    return statusOf(m, reason);
   });
 
+  // The advanced round: a module opens when the BOSS of every module in `requiresComplete` was passed (basic or advanced, listed earlier), or by hand.
+  const complete = new Set(modules.filter((m) => m.complete).map((m) => m.module.id));
+  const advanced: ModuleStatus[] = [];
+  for (const m of course.advanced) {
+    let reason: UnlockReason | null = null;
+    if ((m.requiresComplete ?? []).every((r) => complete.has(r))) reason = 'requires';
+    else if (rec.manual.includes(m.id) || ctx.open) reason = 'manual';
+    const ms = statusOf(m, reason);
+    if (ms.complete) complete.add(m.id);
+    advanced.push(ms);
+  }
+
   let next: NextStep | null = null;
-  for (const ms of modules) {
+  for (const ms of [...modules, ...advanced]) {
     if (!ms.unlocked || ms.complete) continue;
     if (ms.module.skill === null && !fresh) continue;
     const st = ms.steps.find((s) => !s.done && s.open);
@@ -194,17 +221,22 @@ export function deriveCourse(course: Course, blob: unknown, ctx: CourseContext):
   const unlocked = modules.filter((m) => m.unlocked).map((m) => m.module.id);
   const skills = modules.filter((m) => m.unlocked && m.module.skill !== null).map((m) => m.module.skill!);
   const daily = ctx.now === undefined ? { due: 0, doneToday: false, pending: false } : dailyStatus(readMastery(blob), ctx.now, skills, rec.review?.lastAt);
-  return { course, daily, modules, unlocked, next };
+  return { course, daily, modules, advanced, unlocked, next };
 }
 
-/** Modules that are open in `after` and were not in `before` (what a result just unlocked). */
+/** Every module status of a state: the basic course and then the advanced round. */
+export const allStatuses = (state: CourseState): ModuleStatus[] => [...state.modules, ...state.advanced];
+
+/** Modules that are open in `after` and were not in `before` (what a result just unlocked), advanced ones included. */
 export function newlyUnlocked(before: CourseState, after: CourseState): CourseModule[] {
-  return after.modules.filter((m) => m.unlocked && !before.unlocked.includes(m.module.id)).map((m) => m.module);
+  const was = new Set(allStatuses(before).filter((m) => m.unlocked).map((m) => m.module.id));
+  return allStatuses(after).filter((m) => m.unlocked && !was.has(m.module.id)).map((m) => m.module);
 }
 
 /** Modules whose boss was passed in `after` but not in `before`. */
 export function newlyCompleted(before: CourseState, after: CourseState): CourseModule[] {
-  return after.modules.filter((m) => m.complete && !before.modules.find((b) => b.module.id === m.module.id)?.complete).map((m) => m.module);
+  const was = new Set(allStatuses(before).filter((m) => m.complete).map((m) => m.module.id));
+  return allStatuses(after).filter((m) => m.complete && !was.has(m.module.id)).map((m) => m.module);
 }
 
 /** The skills of the open modules (what review and Turbo may draw from). */
@@ -217,6 +249,29 @@ export function highestCleared(blob: unknown, gameId: string): number {
   let best = 0;
   for (let l = 1; l <= MAX_LEVEL; l++) if (starsAt(blob, gameId, l) >= 1) best = l;
   return best;
+}
+
+type SkillOf = NonNullable<CourseModule['skill']>;
+
+/**
+ * The highest level a review may draw from per skill: the highest one the player has cleared (at least 2), never a step beyond. Once the advanced
+ * module of a skill is open, the highest level PLAYED there counts too (an advanced level played without stars still left items to review).
+ */
+export function reviewLevelCaps(blob: unknown, state: CourseState, skills: SkillOf[]): Partial<Record<SkillOf, number>> {
+  const levels = readLevels(blob);
+  const caps: Partial<Record<SkillOf, number>> = {};
+  for (const skill of skills) {
+    const games = Object.values(GAMES).filter((g) => g.skill === skill);
+    let cap = Math.max(2, Math.min(MAX_LEVEL, Math.max(...games.map((g) => highestCleared(blob, g.id)))));
+    if (state.advanced.some((m) => m.unlocked && m.module.skill === skill)) {
+      for (const k of Object.keys(levels)) {
+        const [game, level] = k.split(':');
+        if (GAMES[game]?.skill === skill) cap = Math.max(cap, Math.min(MAX_LEVEL, Number(level)));
+      }
+    }
+    caps[skill] = cap;
+  }
+  return caps;
 }
 
 export interface GameBest {

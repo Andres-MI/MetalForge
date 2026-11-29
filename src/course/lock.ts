@@ -3,8 +3,8 @@
  * screen only shows it (src/scenes/course.ts), and tests/course-audit.test.ts checks it.
  */
 import { GAMES } from '../game/registry';
-import type { ModuleStatus, CourseState } from './progress';
-import type { PlayStep } from './types';
+import { allStatuses, type ModuleStatus, type CourseState } from './progress';
+import type { BossStep, PlayStep } from './types';
 
 const stars = (n: number): string => (n === 1 ? '1 estrella' : `${n} estrellas`);
 
@@ -19,6 +19,13 @@ export function practiceGoalText(ms: ModuleStatus): string | null {
  * module (review: play something first; boss: the missing step(s) among Aprender and Practicar). Null when the step is open.
  */
 export function lockText(state: CourseState, ms: ModuleStatus, stepId: string): string | null {
+  if (!ms.unlocked && ms.module.tier === 'advanced') {
+    // The advanced round opens with the BOSS of its basic module (and of any module it also waits for): name the ones still missing.
+    const missing = (ms.module.requiresComplete ?? []).map((r) => allStatuses(state).find((m) => m.module.id === r)!).filter((m) => m && !m.complete);
+    const names = missing.map((m) => `${m.module.title} · Jefe`).join(' y ');
+    const bosses = missing.map((m) => (m.module.steps.find((s): s is BossStep => s.kind === 'boss') as BossStep | undefined)?.title).filter(Boolean).join(' / ');
+    return `Bloqueado: supera ${names}${bosses ? ` (${bosses})` : ''}.`;
+  }
   if (!ms.unlocked) {
     const need = ms.module.requires.map((r) => state.modules.find((m) => m.module.id === r)!).filter(Boolean);
     const names = need.map((m) => `${m.module.title} · Practicar`).join(' y ');

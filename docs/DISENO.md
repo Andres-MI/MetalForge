@@ -69,6 +69,28 @@ línea (28 con dibujo) y 12 líneas por página, y `tests/cards.test.ts` lo exig
 - **Cuándo sale.** Con un perfil nuevo, la de Preparación y luego la del módulo; después, solo la del módulo la primera vez. Un perfil que ya jugó esa habilidad no la recibe (se puede ver con I). Esc salta la tarjeta; ← y → pasan
   páginas. Mostrar una tarjeta la marca como vista: `course.cards` en el blob del curso (opcional: un perfil viejo no la trae). Con `?curso=abierto` no salen solas, para no romper los scripts.
 
+### Avanzado (niveles 6-10)
+
+Cuando el curso básico (niveles 1-5, Acordes de guitarra hasta el 6) está hecho, cada módulo con habilidad tiene una **segunda vuelta**. Decisión de estructura: **un segundo bloque de módulos** (`Course.advanced`, ids `<módulo>-adv`, títulos «Ritmo II», «Acordes II»...)
+con una página propia en la pantalla del curso (tecla **A** cambia entre Básico y Avanzado), y no una columna más por módulo: una fila ya tiene cuatro pasos que llenan la pantalla, y así «Aprender, Practicar, Repasar y Jefe» siguen siendo los mismos cuatro y el
+Avanzado de X es otra fila con sus propias estrellas, su repaso y su jefe, que se desplaza como el resto (seis filas visibles).
+
+| Paso | Qué pide |
+|---|---|
+| Aprender | los niveles que el básico no pide: `máx. básico + 1 .. 10` (guitarra: Acordes 7-10, el resto 6-10; bajo: Ritmo 7-10, Acordes 6-10...). Básico + avanzado cubren 1..10 sin huecos y el último nivel pide dos estrellas, como siempre |
+| Practicar | el arcade en el nivel 8 (dos estrellas) |
+| Repasar | dos rondas de este módulo y los anteriores, con niveles avanzados |
+| Jefe | arcade 8, sobrio 9, arcade 10, con un nombre propio (EL RELOJ DESBOCADO, EL FORJADOR DE ACERO, LA GIRA MUNDIAL...) |
+
+- **Se abre con el jefe del módulo básico** (`requiresComplete`), no con su práctica: es la segunda vuelta, y hay que haber cerrado la primera. Rasgueo II espera además a Acordes II: sus cambios entre cualquier par de acordes abiertos los enseña Forja desde el nivel 7
+  (`tests/advanced.test.ts` lo comprueba para los tres instrumentos). Nada del Avanzado abre otra cosa: es el final del curso. El sondeo no lo abre, y en ajustes no hay desbloqueo a mano de Avanzados (solo `?curso=abierto`).
+- **«Siguiente paso» recorre primero todo el básico y luego el Avanzado** en el mismo orden (Ritmo II, Trastes II, Mástil II, Cuerdas II, Acordes II, Rasgueo II, Escalas II, Técnicas II, Oído II; en el bajo Escalas II va antes que Acordes II). Al terminar todo, la última línea de la pantalla del curso
+  dice «Curso completo: Canciones (C) y Turbo (T).» y esas teclas llevan allí; los resultados y los puentes dicen que Canciones y Turbo están en el salón.
+- **El repaso diario sube de nivel solo si el Avanzado está abierto.** Su techo por habilidad era el nivel más alto superado; con el módulo avanzado abierto cuenta también el más alto jugado (`reviewLevelCaps`), así un nivel avanzado jugado sin estrellas se puede repasar.
+  Los elementos de los niveles avanzados ya entraban en el dominio (los `itemId` no cambian). El repaso de un módulo avanzado mezcla todas las habilidades abiertas y su ronda propia parte de un nivel intermedio de su tramo.
+- **Cada nivel sigue añadiendo UNA dificultad y los generadores no cambian** (ni los `itemId`): el Avanzado solo reorganiza qué se pide de los niveles 6-10 que ya existían. Tarjeta propia por módulo avanzado (ver «Tarjetas de explicación»).
+- **Duración.** Siguiendo «Siguiente paso» con rondas perfectas y los tiempos de `ROUND_SECONDS`: 74 pasos y ~135 min el básico y 71 pasos y ~133 min el Avanzado (guitarra y los dos bajos); jugando de verdad, con repeticiones, varias veces eso.
+
 ## Juegos
 
 | Habilidad | Aprender | Practicar (arcade) | Tanda |

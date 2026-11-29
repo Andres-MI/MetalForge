@@ -4,7 +4,7 @@ import { drawText, placeText } from '../art/text';
 import { cardIdOf } from '../course/cards';
 import { courseFor } from '../course/data';
 import { load } from '../course/service';
-import type { CourseState, ModuleStatus, StepStatus } from '../course/progress';
+import { COURSE_DONE, type CourseState, type ModuleStatus, type StepStatus } from '../course/progress';
 import type { BossStep, PlayStep } from '../course/types';
 import { addBackground, enterScene, profileStore, W } from '../engine/kit';
 import { hooks } from '../engine/hooks';
@@ -27,12 +27,16 @@ const VISIBLE_ROWS = 6;
 
 const CHECK = ['......#', '.....#.', '#...#..', '.#.#...', '..#....'];
 
-/** The course screen: every module with its four steps, what is locked and the next recommended step. */
+/** The course screen: every module with its four steps (two pages: the basic course and the advanced round, key A), what is locked and the next recommended step. */
 export class CourseScene extends Phaser.Scene {
   private state!: CourseState;
   private row = 0;
   private col = 0;
   private top = 0;
+  /** Which page of the course is on screen: the basic modules or the advanced round (levels 6-10). */
+  private tier: 'basic' | 'advanced' = 'basic';
+  private tierText!: Phaser.GameObjects.BitmapText;
+  private countText!: Phaser.GameObjects.BitmapText;
   private rowsG!: Phaser.GameObjects.Graphics;
   private rowObjs: Phaser.GameObjects.GameObject[] = [];
   private more!: Phaser.GameObjects.BitmapText;
@@ -51,6 +55,7 @@ export class CourseScene extends Phaser.Scene {
     this.info = [];
     this.rowObjs = [];
     this.top = 0;
+    this.tier = 'basic';
     void load(profileStore(this)).then((l) => {
       if (!this.scene.isActive()) return;
       this.state = l.state;
@@ -62,15 +67,15 @@ export class CourseScene extends Phaser.Scene {
     const inst = profileStore(this).profile.instrument ?? 'guitar';
     drawText(this, W / 2, 6, 'CURSO', { scale: 2, color: 'magenta', align: 'center' });
     drawText(this, 8, 8, courseFor(inst).family === 'guitar' ? 'Guitarra' : 'Bajo', { color: 'cyan' });
-    const done = this.state.modules.filter((m) => m.complete).length;
-    drawText(this, W - 8, 8, `${done}/${this.state.modules.length} módulos`, { color: 'foam', align: 'right' });
+    this.countText = drawText(this, W - 8, 8, '', { color: 'foam', align: 'right' });
+    this.tierText = drawText(this, 8, 17, '', { color: 'cyan' });
 
     this.rowsG = this.add.graphics();
     this.more = drawText(this, W - 8, 17, '', { color: 'dim', align: 'right' });
     this.frame = this.add.graphics();
     for (let i = 0; i < 3; i++) this.info.push(drawText(this, 8, 130 + i * 12, '', { color: 'foam' }));
-    drawText(this, W / 2, 165, '↑↓←→ elegir  Enter jugar  N siguiente paso', { color: 'dim', align: 'center' });
-    drawText(this, W / 2, 173, 'I tarjeta  R repaso  Esc salón', { color: 'dim', align: 'center' });
+    drawText(this, W / 2, 162, '↑↓←→ elegir  Enter jugar  N siguiente paso', { color: 'dim', align: 'center' });
+    drawText(this, W / 2, 171, 'A básico/avanzado  I tarjeta  R repaso  Esc salón', { color: 'dim', align: 'center' });
 
     const kb = this.input.keyboard!;
     kb.on('keydown-UP', () => this.move(-1, 0));
@@ -82,18 +87,27 @@ export class CourseScene extends Phaser.Scene {
     kb.on('keydown-N', () => this.goNext());
     kb.on('keydown-R', () => void this.review());
     kb.on('keydown-I', () => this.showCard());
+    kb.on('keydown-A', () => this.setTier(this.tier === 'basic' ? 'advanced' : 'basic'));
+    kb.on('keydown-C', () => this.courseDone('songs'));
+    kb.on('keydown-T', () => this.courseDone('turbo'));
     kb.on('keydown-ESC', () => this.scene.start('hub'));
     // Start on the recommended step.
     const next = this.state.next;
+    if (next && this.state.advanced.some((m) => m.module.id === next.moduleId)) this.tier = 'advanced';
+    const list = this.list();
     if (next) {
-      this.row = Math.max(0, this.state.modules.findIndex((m) => m.module.id === next.moduleId));
-      this.col = Math.max(0, this.state.modules[this.row].steps.findIndex((s) => s.id === next.stepId));
-    } else this.row = Math.max(1, this.state.modules.length - 1);
-    this.top = scrollTop(0, this.row, this.state.modules.length, VISIBLE_ROWS);
+      this.row = Math.max(0, list.findIndex((m) => m.module.id === next.moduleId));
+      this.col = Math.max(0, list[this.row].steps.findIndex((s) => s.id === next.stepId));
+    } else this.row = Math.max(1, list.length - 1);
+    this.top = scrollTop(0, this.row, list.length, VISIBLE_ROWS);
+    this.header();
     this.drawRows();
     this.refresh();
+    const hookOf = (m: ModuleStatus) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) });
     hooks.course = {
-      modules: this.state.modules.map((m) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) })),
+      modules: this.state.modules.map(hookOf),
+      advanced: this.state.advanced.map(hookOf),
+      tier: this.tier,
       unlocked: this.state.unlocked,
       next: next ? `${next.moduleId}:${next.stepId}` : null,
       dailyPending: this.state.daily.pending,
@@ -102,15 +116,44 @@ export class CourseScene extends Phaser.Scene {
     };
   }
 
+  /** The modules of the page on screen. */
+  private list(): ModuleStatus[] {
+    return this.tier === 'basic' ? this.state.modules : this.state.advanced;
+  }
+
+  /** Title line of the page: which one it is, how many modules are complete and how to change page. */
+  private header(): void {
+    const list = this.list();
+    placeText(this.countText, W - 8, 8, `${list.filter((m) => m.complete).length}/${list.length} módulos`, { color: 'foam', align: 'right' });
+    placeText(this.tierText, 8, 17, this.tier === 'basic' ? 'Básico' : 'AVANZADO 6-10', { color: this.tier === 'basic' ? 'cyan' : 'gold' });
+  }
+
+  private setTier(tier: 'basic' | 'advanced'): void {
+    if (tier === this.tier || this.busy) return;
+    this.tier = tier;
+    const next = this.state.next;
+    const list = this.list();
+    // Land on the recommended step when it is on this page, else on the first row.
+    const at = next ? list.findIndex((m) => m.module.id === next.moduleId) : -1;
+    this.row = at >= 0 ? at : 0;
+    this.col = at >= 0 ? Math.max(0, list[at].steps.findIndex((x) => x.id === next!.stepId)) : 0;
+    this.top = scrollTop(0, this.row, list.length, VISIBLE_ROWS);
+    this.header();
+    this.drawRows();
+    this.refresh();
+    if (hooks.course) hooks.course = { ...hooks.course, tier };
+  }
+
   /** The visible window of modules (one row each, with its steps and click zone), redrawn when the window moves. */
   private drawRows(): void {
     this.rowObjs.forEach((o) => o.destroy());
     this.rowObjs = [];
     const g = this.rowsG;
     g.clear();
-    const last = Math.min(this.state.modules.length, this.top + VISIBLE_ROWS);
+    const list = this.list();
+    const last = Math.min(list.length, this.top + VISIBLE_ROWS);
     for (let r = this.top; r < last; r++) {
-      const ms = this.state.modules[r];
+      const ms = list[r];
       const y = ROW_Y + (r - this.top) * ROW_H;
       const color: PaletteKey = ms.unlocked ? ms.module.accent : 'dim';
       if (ms.complete) this.check(g, 6, y + 4, 'lime');
@@ -124,7 +167,7 @@ export class CourseScene extends Phaser.Scene {
         this.activate();
       }));
     }
-    placeText(this.more, W - 8, 17, windowLabel(this.top, this.state.modules.length, VISIBLE_ROWS), { color: 'dim', align: 'right' });
+    placeText(this.more, W - 8, 17, windowLabel(this.top, list.length, VISIBLE_ROWS), { color: 'dim', align: 'right' });
   }
 
   private check(g: Phaser.GameObjects.Graphics, x: number, y: number, color: PaletteKey): void {
@@ -142,9 +185,10 @@ export class CourseScene extends Phaser.Scene {
   }
 
   private move(dr: number, dc: number): void {
-    const rows = this.state.modules.length;
+    const list = this.list();
+    const rows = list.length;
     this.row = (this.row + dr + rows) % rows;
-    const cols = this.state.modules[this.row].steps.length;
+    const cols = list[this.row].steps.length;
     this.col = Math.max(0, Math.min(cols - 1, this.col + dc));
     this.refresh();
   }
@@ -169,6 +213,7 @@ export class CourseScene extends Phaser.Scene {
   }
 
   private opensText(ms: ModuleStatus): string {
+    if (ms.module.tier === 'advanced') return '';
     const i = this.state.modules.indexOf(ms);
     const opens = this.state.modules.slice(i + 1).filter((m) => m.module.requires.includes(ms.module.id));
     return opens.length ? ` Abre ${opens.map((m) => m.module.title).join(' y ')}.` : '';
@@ -179,10 +224,10 @@ export class CourseScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    const ms = this.state.modules[this.row];
+    const ms = this.list()[this.row];
     const st = ms.steps[this.col];
     hooks.selected = `${ms.module.id}:${st.id}`;
-    const top = scrollTop(this.top, this.row, this.state.modules.length, VISIBLE_ROWS);
+    const top = scrollTop(this.top, this.row, this.list().length, VISIBLE_ROWS);
     if (top !== this.top) {
       this.top = top;
       this.drawRows();
@@ -205,12 +250,12 @@ export class CourseScene extends Phaser.Scene {
     const offer = nextOffer(this.state);
     const next = offer?.step ?? null;
     const lvl = !offer?.daily && next?.level ? ` · nivel ${next.level}` : '';
-    placeText(this.info[2], 8, 154, offer ? fit(`Siguiente paso: ${offer.label}${lvl}${offer.daily ? ' (N)' : ''}`, W - 16) : 'Curso completo: repasa y prueba Turbo.', { color: offer?.daily ? 'lime' : 'cyan' });
+    placeText(this.info[2], 8, 154, offer ? fit(`Siguiente paso: ${offer.label}${lvl}${offer.daily ? ' (N)' : ''}`, W - 16) : COURSE_DONE, { color: offer?.daily ? 'lime' : offer ? 'cyan' : 'lime' });
   }
 
   private activate(): void {
     if (this.busy) return;
-    const ms = this.state.modules[this.row];
+    const ms = this.list()[this.row];
     const st = ms.steps[this.col];
     if (!st.open) {
       this.cameras.main.shake(100, 0.004);
@@ -240,7 +285,14 @@ export class CourseScene extends Phaser.Scene {
   private showCard(): void {
     if (this.busy) return;
     this.busy = true;
-    this.scene.start('card', { ids: [cardIdOf(this.state.modules[this.row].module)], then: { kind: 'scene', key: 'course' } });
+    this.scene.start('card', { ids: [cardIdOf(this.list()[this.row].module)], then: { kind: 'scene', key: 'course' } });
+  }
+
+  /** Once the whole course is done, C goes to Canciones and T to Turbo (what the last line of the screen says). */
+  private courseDone(scene: 'songs' | 'turbo'): void {
+    if (this.busy || this.state.next) return;
+    this.busy = true;
+    this.scene.start(scene);
   }
 
   private async review(): Promise<void> {

@@ -8,6 +8,7 @@ import { GAMES } from '../game/registry';
 import type { ResultsData } from '../game/scene';
 import { fmtMs, panel, star, STAR_SIZE } from '../game/ui';
 import { paletteInt, type PaletteKey } from '../ui/palette';
+import { COURSE_DONE_SHORT } from '../course/progress';
 import { load, recordLevel } from '../course/service';
 import { completePhase, isFlowResult, nextOffer, startOffer } from './courseNav';
 import { fit } from './flow';
@@ -145,6 +146,7 @@ export class ResultsScene extends Phaser.Scene {
     if (loaded && offer) this.buttons.push({ id: 'step', label: 'Sig. paso', enabled: true, act: () => void this.goStep(loaded.state) });
     this.buttons.push({ id: 'hub', label: 'Salón', enabled: true, act: () => this.scene.start('hub') });
     if (offer) placeText(this.hint, W / 2, H - 10, fit(`P siguiente paso: ${offer.label}`, W - 16), { color: offer.daily ? 'lime' : 'cyan', align: 'center' });
+    else if (loaded) placeText(this.hint, W / 2, H - 10, fit(COURSE_DONE_SHORT, W - 16), { color: 'lime', align: 'center' });
     this.layoutButtons();
   }
 

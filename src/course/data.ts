@@ -22,7 +22,16 @@
  * Acordes because root, fifth and octave (what Forja and Hechicero ask on bass) are degrees 1-5-8 of a scale
  * the player already knows by then. Rasgueo on bass (a bass line over a kick) follows Acordes like on guitar.
  * Placement probes (PLACEMENT_PROBES) stay on the first five skills: see UNPROBED_SKILLS.
+ *
+ * ADVANCED round (levels 6-10, `Course.advanced`): one module per module with a skill, listed after the basic course in the same order. It is a second
+ * block of modules (the course screen shows it on its own page, key A), not a fifth column: a module is a row of four steps and the Avanzado of X is
+ * another row of the same four steps over the levels the basic X never asks for. Same games, same cabinet and colour (`id` = `<module>-adv`, title
+ * "Ritmo II"). Learn covers the levels the basic learn step does NOT (`basicMax+1 .. 10`, so basic + advanced learn are 1..10 with no gap), Practicar asks level 8 and the
+ * boss [8, 9, 10] (arcade, sober, arcade like the basic bosses), which are all covered by those learn levels. It opens when the BOSS of its basic module is passed
+ * (`requiresComplete`), and Rasgueo II also waits for Acordes II (its changes between any open chord are taught by Forja 7+). Nothing from the advanced round
+ * opens anything else: it is the end of the course. See docs/DISENO.md, "Avanzado".
  */
+import { MAX_LEVEL } from '../exercises/common';
 import { GAMES } from '../game/registry';
 import type { InstrumentId } from '../model/instrument';
 import type { Course, CourseModule, PlacementProbe, Step } from './types';
@@ -95,6 +104,54 @@ function build(s: ModuleSpec): CourseModule {
   };
 }
 
+/** Level the advanced practice step asks, and the three phases of every advanced boss (arcade, sober, arcade: one level harder each time). */
+export const ADVANCED_PRACTICE_LEVEL = 8;
+export const ADVANCED_BOSS_LEVELS: number[] = [8, 9, 10];
+
+/** What an advanced module adds to its basic one: title, boss and one line for the course screen. */
+const ADVANCED_INFO: Record<string, { title: string; bossTitle: string; blurb: string }> = {
+  rhythm: { title: 'Ritmo II', bossTitle: 'EL RELOJ DESBOCADO', blurb: 'Semicorcheas, tresillos y mezcla densa.' },
+  frets: { title: 'Trastes II', bossTitle: 'EL SEÑOR DE LOS PUENTES', blurb: 'Dos cuerdas: saltos grandes y hasta el traste 12.' },
+  fretboard: { title: 'Mástil II', bossTitle: 'EL MAPA INFINITO', blurb: 'Sostenidos, bemoles y la octava exacta.' },
+  strings: { title: 'Cuerdas II', bossTitle: 'LA REINA DEL TELAR', blurb: 'Púa alterna entre cuerdas, a tempo.' },
+  chords: { title: 'Acordes II', bossTitle: 'EL FORJADOR DE ACERO', blurb: 'Cambios entre todos, Fa y acordes de potencia.' },
+  strumming: { title: 'Rasgueo II', bossTitle: 'LA GIRA MUNDIAL', blurb: 'Síncopas, semicorcheas y progresiones.' },
+  scales: { title: 'Escalas II', bossTitle: 'EL ECO DE LA TORRE', blurb: 'Otras posiciones, terceras y escala a tempo.' },
+  techniques: { title: 'Técnicas II', bossTitle: 'LA ESTRELLA FUGAZ', blurb: 'Bends, bend y suelta, y mezcla a tempo.' },
+  ear: { title: 'Oído II', bossTitle: 'EL ORÁCULO', blurb: 'Frases sin pista, más largas y más rápidas.' },
+};
+/** Besides the boss of its basic module: the advanced modules whose boss it also waits for. */
+const ADVANCED_ALSO_AFTER: Record<string, string[]> = { strumming: ['chords-adv'] };
+
+/** The advanced module of a basic one (see the header): its learn step starts where the basic one stops. */
+function buildAdvanced(s: ModuleSpec): CourseModule {
+  const info = ADVANCED_INFO[s.id];
+  const from = highestLevelUsed(s) + 1;
+  const learnLevels = Array.from({ length: MAX_LEVEL - from + 1 }, (_, i) => from + i);
+  return {
+    id: `${s.id}-adv`,
+    title: info.title,
+    skill: s.skill,
+    cabinet: s.cabinet,
+    accent: s.accent,
+    requires: [],
+    tier: 'advanced',
+    base: s.id,
+    requiresComplete: [s.id, ...(ADVANCED_ALSO_AFTER[s.id] ?? [])],
+    blurb: info.blurb,
+    steps: [
+      learn(s.learn, learnLevels),
+      practice(s.arcade, ADVANCED_PRACTICE_LEVEL),
+      review(2),
+      boss(info.bossTitle, [
+        [s.arcade, ADVANCED_BOSS_LEVELS[0]],
+        [s.learn, ADVANCED_BOSS_LEVELS[1]],
+        [s.arcade, ADVANCED_BOSS_LEVELS[2]],
+      ]),
+    ],
+  };
+}
+
 const RHYTHM = (practiceLevel: number): ModuleSpec => ({
   id: 'rhythm', title: 'Ritmo', skill: 'rhythm', cabinet: 'pulse', accent: 'cyan', blurb: 'Tocar en el golpe, de negras a síncopas.',
   learn: 'pulso', arcade: 'salto', practiceLevel, bossTitle: 'EL METRÓNOMO LOCO', bossLevels: [practiceLevel + 1, practiceLevel + 2, practiceLevel + 2], requires: [],
@@ -138,46 +195,53 @@ const EAR = (requires: string[]): ModuleSpec => ({
   learn: 'eco', arcade: 'contrasena', practiceLevel: 3, bossTitle: 'EL GUARDIÁN DE LAS PUERTAS', bossLevels: [4, 5, 5], requires,
 });
 
+const GUITAR_SPECS: ModuleSpec[] = [
+  RHYTHM(3),
+  FRETS(['rhythm']),
+  FRETBOARD(['frets']),
+  STRINGS(['frets']),
+  CHORDS(['strings'], false),
+  STRUMMING(['chords'], false),
+  SCALES(['chords']),
+  TECHNIQUES(['scales']),
+  EAR(['scales']),
+];
+
 export const GUITAR_COURSE: Course = {
   family: 'guitar',
-  modules: [
-    PREP,
-    build(RHYTHM(3)),
-    build(FRETS(['rhythm'])),
-    build(FRETBOARD(['frets'])),
-    build(STRINGS(['frets'])),
-    build(CHORDS(['strings'], false)),
-    build(STRUMMING(['chords'], false)),
-    build(SCALES(['chords'])),
-    build(TECHNIQUES(['scales'])),
-    build(EAR(['scales'])),
-  ],
-  advanced: [],
+  modules: [PREP, ...GUITAR_SPECS.map(build)],
+  advanced: GUITAR_SPECS.map(buildAdvanced),
 };
+
+const BASS_SPECS: ModuleSpec[] = [
+  RHYTHM(4),
+  FRETS(['rhythm']),
+  FRETBOARD(['frets']),
+  STRINGS(['frets']),
+  SCALES(['strings']),
+  CHORDS(['scales'], true),
+  STRUMMING(['chords'], true),
+  TECHNIQUES(['scales']),
+  EAR(['scales']),
+];
 
 export const BASS_COURSE: Course = {
   family: 'bass',
-  modules: [
-    PREP,
-    build(RHYTHM(4)),
-    build(FRETS(['rhythm'])),
-    build(FRETBOARD(['frets'])),
-    build(STRINGS(['frets'])),
-    build(SCALES(['strings'])),
-    build(CHORDS(['scales'], true)),
-    build(STRUMMING(['chords'], true)),
-    build(TECHNIQUES(['scales'])),
-    build(EAR(['scales'])),
-  ],
-  advanced: [],
+  modules: [PREP, ...BASS_SPECS.map(build)],
+  advanced: BASS_SPECS.map(buildAdvanced),
 };
 
 export function courseFor(instrument: InstrumentId): Course {
   return instrument === 'guitar' ? GUITAR_COURSE : BASS_COURSE;
 }
 
+/** The basic modules followed by the advanced ones (a module id is unique across both). */
+export function allModules(course: Course): CourseModule[] {
+  return [...course.modules, ...course.advanced];
+}
+
 export function moduleById(course: Course, id: string): CourseModule | undefined {
-  return course.modules.find((m) => m.id === id);
+  return allModules(course).find((m) => m.id === id);
 }
 
 /** Module that owns a hub cabinet, if any (Turbo and the tuner's own cabinet aside). */

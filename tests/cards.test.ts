@@ -56,6 +56,12 @@ describe('tarjetas de explicación: texto', () => {
     expect(text('prep', 'bass')).toMatch(/Si grave/);
     expect(text('chords', 'bass')).toMatch(/raíz, la quinta y la octava/);
     expect(text('chords', 'guitar')).not.toMatch(/octava/);
+    // The rock and metal tips of the guitar sit in the advanced cards of Acordes and Rasgueo.
+    expect(text('chords-adv', 'guitar')).toMatch(/Cejilla/);
+    expect(text('chords-adv', 'guitar')).toMatch(/potencia/);
+    expect(text('strumming-adv', 'guitar')).toMatch(/Palm mute/);
+    expect(text('strumming-adv', 'bass')).toMatch(/corcheas/);
+    expect(text('strumming-adv', 'bass')).toMatch(/dedos alternos/);
     // No bass card tells the player about picks, barre chords or power chords of the guitar.
     for (const c of CARDS) expect(text(c.id, 'bass'), `${c.id} bajo`).not.toMatch(/cejilla|palm mute|acordes de potencia|púa alterna/i);
   });
@@ -89,5 +95,12 @@ describe('tarjetas de explicación: cuál toca', () => {
     expect(pendingCards(played, rhythm)).toEqual([]);
     expect(pendingCards(played, frets)).toEqual(['frets']);
     expect(pendingCards(played, prep)).toEqual(['prep']);
+  });
+
+  it('las tarjetas del Avanzado salen una vez aunque la habilidad ya se haya jugado', () => {
+    const adv = GUITAR_COURSE.advanced.find((m) => m.id === 'rhythm-adv')!;
+    const played = writeLevel({}, 'pulso', 1, 2, NOW);
+    expect(pendingCards(played, adv)).toEqual(['rhythm-adv']);
+    expect(pendingCards(markCards(played, ['rhythm-adv']), adv)).toEqual([]);
   });
 });

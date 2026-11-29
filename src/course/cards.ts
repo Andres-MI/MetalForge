@@ -253,7 +253,159 @@ const MODULE_CARDS: Card[] = [
   },
 ];
 
-const ADVANCED_CARDS: Card[] = [];
+/** Cards of the advanced round (ids `<module>-adv`, see src/course/advanced.ts). */
+const ADVANCED_CARDS: Card[] = [
+  {
+    id: 'rhythm-adv',
+    title: 'Ritmo II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', 'Semicorcheas, corcheas con semicorcheas, tresillos y una mezcla densa de todo. Es la misma escucha de antes, con más notas por pulso.'),
+        sec('CÓMO SE JUEGA', 'Aprender sube del nivel 6 en adelante, Practicar pide el nivel 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'Para las semicorcheas, mueve la púa desde la muñeca con un balanceo corto y constante, sin parar entre notas. Si te tensas, baja el tempo: la velocidad llega sola con la relajación.',
+          bass: 'Para las semicorcheas alterna índice y corazón sin parar y mantén los dedos cerca de las cuerdas. Si te tensas, baja el tempo: la velocidad llega sola con la relajación.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'frets-adv',
+    title: 'Trastes II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', 'Dos cuerdas a la vez: primero hasta el traste 4, luego hasta el 12, con saltos grandes y entre cuerdas que no son vecinas.'),
+        sec('CÓMO SE JUEGA', 'Aprender cubre los niveles 6 a 10; Practicar pide el 8 en Ninja y el jefe sube hasta el 10. Mira la zona, no el traste.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', 'Para saltar entre cuerdas sin mirar, mueve el brazo entero y no solo los dedos: la mano llega al sitio y los dedos caen. Aprende la distancia con el tacto.'),
+      ]),
+    ],
+  },
+  {
+    id: 'fretboard-adv',
+    title: 'Mástil II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', 'Notas sin cuerda, sostenidos, bemoles y la octava exacta. Do# y Reb suenan igual: el juego acepta los dos nombres.'),
+        sec('CÓMO SE JUEGA', 'Aprender cubre del 6 al 10; Practicar pide el 8 y el jefe llega hasta el 10, la octava exacta a tempo.'),
+      ]),
+      page([
+        sec('CONSEJO', 'Piensa en el mapa por pares: cada nota natural tiene un sostenido entre ella y la siguiente, salvo Mi-Fa y Si-Do, que están pegadas. Toca en cualquier cuerda mientras el nombre sea el correcto.'),
+      ]),
+    ],
+  },
+  {
+    id: 'strings-adv',
+    title: 'Cuerdas II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', {
+          guitar: 'Púa alterna entre dos y tres cuerdas, con saltos y en corcheas a tempo.',
+          bass: 'Alternancia entre dos y tres cuerdas, con saltos y en corcheas a tempo.',
+        }),
+        sec('CÓMO SE JUEGA', 'Aprender cubre los niveles 6 a 10; Practicar pide el 8 y el jefe llega hasta el 10. La mano que pulsa decide si suena limpio.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'En la púa alterna, la púa baja en el pulso y sube en el y, también al saltar de cuerda. Que la púa pase solo un poco por debajo de la cuerda: menos recorrido, más velocidad.',
+          bass: 'Alterna índice y corazón siempre, también al saltar de cuerda; cambia el apoyo del pulgar según la cuerda. Que los dedos pulsen casi sin recorrido: menos camino, más velocidad.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'chords-adv',
+    title: 'Acordes II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', {
+          guitar: 'Cambios entre todos los acordes abiertos, el Fa con cejilla, los acordes de potencia (quintas del rock y el metal) y una progresión a tempo.',
+          bass: 'Cambios entre todas las raíces, el Fa, el patrón de cuatro notas (raíz, quinta, octava, quinta), raíces en la cuerda La y una línea a tempo.',
+        }),
+        sec('CÓMO SE JUEGA', 'Aprender cubre los niveles que faltan hasta el 10; Practicar pide el nivel 8 y el jefe usa el 8, el 9 y el 10.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'Cejilla: el índice plano sobre las seis cuerdas, de canto (por el lado del hueso) y pegado al traste; empuja con el peso del brazo, no con el pulgar. Acordes de potencia: raíz con el índice, quinta con el anular, y apaga las cuerdas agudas con la yema del índice.',
+          bass: 'Las quintas y octavas de la forma cerrada se pisan con la mano quieta: mueve el brazo entero para cambiar de raíz, no solo los dedos. Pulsa cerca del mástil para un sonido redondo.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'strumming-adv',
+    title: 'Rasgueo II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', {
+          guitar: 'Cambios de acorde a mitad de compás, más acordes abiertos, síncopas, semicorcheas sueltas y una progresión de cuatro acordes.',
+          bass: 'Groove: cambios de raíz a mitad de compás, contratiempos, semicorcheas sueltas y una línea sobre una progresión, siempre con el bombo.',
+        }),
+        sec('CÓMO SE JUEGA', 'Aprender cubre los niveles 6 a 10; Practicar pide el 8 y el jefe llega al 10. El patrón corre hacia la línea como siempre.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'Palm mute: apoya el borde de la palma de la mano que pulsa sobre las cuerdas, justo al lado del puente, para el sonido seco y pesado del rock y el metal; con quintas es el golpe clásico. El juego no oye el apagado: lo oyes tú.',
+          bass: 'Para un groove de rock repite la raíz en corcheas con dos dedos alternos y bien pegado al bombo; las cuerdas de abajo, apagadas con el dedo libre. Tocar siempre la misma nota es difícil de mantener parejo: cuenta en voz alta.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'scales-adv',
+    title: 'Escalas II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', {
+          guitar: 'Otras posiciones de la pentatónica y de la mayor, terceras en una posición nueva y la escala a tempo.',
+          bass: 'Otras posiciones de la pentatónica y de la mayor, terceras en una posición nueva y la escala a tempo: la base de una línea caminante.',
+        }),
+        sec('CÓMO SE JUEGA', 'Aprender cubre del 6 al 10; Practicar pide el nivel 8 y el jefe llega hasta la escala a tempo del 10.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'Al cambiar de posición, desliza el dedo guía por la cuerda sin separarlo y deja que la mano llegue con él. Cada posición es la misma forma en otro sitio del mástil: apréndela como un dibujo.',
+          bass: 'Al cambiar de posición, desliza el dedo guía y deja que la mano vaya detrás. Una línea caminante sube y baja por los grados de la escala: practica la escala de grado en grado antes de adornarla.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'techniques-adv',
+    title: 'Técnicas II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', {
+          guitar: 'Bends de medio tono y de un tono, bend y suelta y mezclas de todas las técnicas, la última a tempo.',
+          bass: 'Bends de medio tono, slides largos de cuatro y cinco trastes, bend y suelta y mezclas de todas las técnicas, la última a tempo.',
+        }),
+        sec('CÓMO SE JUEGA', 'Aprender cubre los niveles 6 a 10; Practicar pide el 8 y el jefe llega al 10. Los bends se miden en cents y cuentan a 25 cents de la meta.'),
+      ]),
+      page([
+        sec('CONSEJO FÍSICO', {
+          guitar: 'En un bend, empuja con tres dedos juntos y gira la muñeca como un picaporte, no solo el dedo. Escucha la nota de destino antes de empujar. En la suelta, baja despacio hasta la nota de partida.',
+          bass: 'En un bend de bajo, empuja con dos dedos juntos y gira la muñeca; es más duro que en guitarra, hazlo corto. En los slides largos, mantén la presión todo el camino y llega al traste con el dedo ya apoyado.',
+        }),
+      ]),
+    ],
+  },
+  {
+    id: 'ear-adv',
+    title: 'Oído II',
+    pages: [
+      page([
+        sec('QUÉ AÑADE', 'Frases sin pista, de dos octavas de pentatónica, en escala mayor, más largas y más rápidas.'),
+        sec('CÓMO SE JUEGA', 'Aprender cubre del 6 al 10; Practicar pide el 8 y el jefe llega hasta las frases rápidas del 10.'),
+      ]),
+      page([
+        sec('CONSEJO', 'Antes de tocar, repite la frase por dentro de la cabeza o con la voz y busca dónde está la nota más aguda. Memoriza por formas (sube, sube, baja) y no nota a nota. H la repite.'),
+      ]),
+    ],
+  },
+];
 
 export const CARDS: Card[] = [PREP_CARD, ...MODULE_CARDS, ...ADVANCED_CARDS];
 
