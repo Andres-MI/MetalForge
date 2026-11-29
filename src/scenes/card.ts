@@ -9,6 +9,7 @@ import { INSTRUMENTS } from '../model/instrument';
 import { panel } from '../game/ui';
 import type { PaletteKey } from '../ui/palette';
 import { drawCardArt } from './cardArt';
+import { startStep } from './courseNav';
 
 /** Where to go when the last card is closed: a step of the course (started as usual) or any scene. */
 export type CardThen = { kind: 'step'; moduleId: string; stepId: string } | { kind: 'scene'; key: string; data?: object };
@@ -133,7 +134,6 @@ export class CardScene extends Phaser.Scene {
       this.scene.start(then.key, then.data ?? {});
       return;
     }
-    const { startStep } = await import('./courseNav');
     const err = await startStep(this, then.moduleId, then.stepId, true);
     if (err) this.scene.start('course');
   }
