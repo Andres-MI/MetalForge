@@ -4,7 +4,7 @@ import { drawText } from '../art/text';
 import { bossPassed, meanStars, type Flow, type PhaseOutcome } from '../course/flow';
 import type { Change } from '../course/service';
 import { load, turboTable } from '../course/service';
-import { courseFor } from '../course/data';
+import { allModules, courseFor } from '../course/data';
 import { summarizeReview } from '../course/review';
 import { addBackground, enterScene, H, profileStore, W } from '../engine/kit';
 import { hooks, type FlowHook } from '../engine/hooks';
@@ -13,6 +13,7 @@ import { launchGame } from '../game/launch';
 import { GAMES } from '../game/registry';
 import { panel, star, STAR_SIZE } from '../game/ui';
 import type { Mastery } from '../progress';
+import { COURSE_DONE_SHORT } from '../course/progress';
 import { paletteInt, type PaletteKey } from '../ui/palette';
 import { addButtons, type ButtonSpec } from './buttons';
 import { clearFlow, FLOW_BEFORE_KEY, getFlow, nextOffer, startOffer, startStep, startTurbo } from './courseNav';
@@ -205,7 +206,7 @@ export class FlowScene extends Phaser.Scene {
     if (offer) {
       specs.unshift({ label: 'Siguiente paso', id: 'step', act: () => void startOffer(this, l.state) });
       drawText(this, W / 2, textY, fit(`Siguiente: ${offer.label}`, W - 24), { color: offer.daily ? 'lime' : 'cyan', align: 'center' });
-    }
+    } else drawText(this, W / 2, textY, fit(COURSE_DONE_SHORT, W - 24), { color: 'lime', align: 'center' });
     specs.push({ label: 'Salón', id: 'hub', act: () => this.leave() });
     addButtons(this, specs, buttonsY, { w: specs.length > 2 ? 96 : 100, h: 18 });
     hooks.flow = hooks.flow ? { ...hooks.flow, lines: [...this.lines, ...(offer ? [`Siguiente: ${offer.label}`] : [])] } : hooks.flow;
@@ -287,5 +288,5 @@ export class FlowScene extends Phaser.Scene {
 /** Module title by id for the current instrument's course. */
 function profileStoreTitle(scene: Phaser.Scene, id: string): string {
   const inst = profileStore(scene).profile.instrument ?? 'guitar';
-  return courseFor(inst).modules.find((m) => m.id === id)?.title ?? id;
+  return allModules(courseFor(inst)).find((m) => m.id === id)?.title ?? id;
 }

@@ -58,6 +58,48 @@ Por qué así:
 - **El mensaje de bloqueo dice qué abre.** «Bloqueado: supera Acordes · Practicar (Hechicero nivel 3, 2 estrellas).»; Repasar y el jefe cerrados dicen qué falta (`src/course/lock.ts`).
 - **Acentos.** Cada máquina tiene su color (cian, lima, azul, ámbar, violeta, cielo, coral, dorado, menta; magenta es del afinador). Cuatro colores nuevos en la paleta para no repetir; solo Turbo repite el ámbar de Forja.
 
+### Tarjetas de explicación
+
+La primera vez que se entra en un módulo (desde el curso o desde su máquina del salón) sale una tarjeta corta antes de empezar, y la tecla **I** de la pantalla del curso la muestra cuando se quiera
+(también la de Preparación, en su fila). Cada una dice **qué se aprende**, **cómo se juega** (Aprender sin reloj ni castigo, Practicar como arcade) y **un consejo físico que el detector no puede comprobar**
+(postura, cómo coger la púa, dedos alternos y pulgar apoyado en el bajo, apagar cuerdas, relajar la mano, cejilla, palm mute). Textos propios, en español, con versión de guitarra y de bajo donde cambian
+(los dos bajos comparten texto). Dos páginas por módulo; la de **Preparación** abre el curso con cinco: cómo sujetar el instrumento, cómo leer el diagrama de acorde (con una caja de Mi menor o, en el bajo, la
+forma raíz-quinta-octava) y la tablatura (una línea como la de Canciones), qué es un compás y sus pulsos (negra, corchea, silencio, dibujados) y cómo va el curso. Caben en 320x180 con la fuente 5x7: 48 caracteres por
+línea (28 con dibujo) y 12 líneas por página, y `tests/cards.test.ts` lo exige para las dos familias.
+- **Cuándo sale.** Con un perfil nuevo, la de Preparación y luego la del módulo; después, solo la del módulo la primera vez. Un perfil que ya jugó esa habilidad no la recibe (se puede ver con I). Esc salta la tarjeta; ← y → pasan
+  páginas. Mostrar una tarjeta la marca como vista: `course.cards` en el blob del curso (opcional: un perfil viejo no la trae). Con `?curso=abierto` no salen solas, para no romper los scripts.
+
+### Avanzado (niveles 6-10)
+
+Cuando el curso básico (niveles 1-5, Acordes de guitarra hasta el 6) está hecho, cada módulo con habilidad tiene una **segunda vuelta**. Decisión de estructura: **un segundo bloque de módulos** (`Course.advanced`, ids `<módulo>-adv`, títulos «Ritmo II», «Acordes II»...)
+con una página propia en la pantalla del curso (tecla **A** cambia entre Básico y Avanzado), y no una columna más por módulo: una fila ya tiene cuatro pasos que llenan la pantalla, y así «Aprender, Practicar, Repasar y Jefe» siguen siendo los mismos cuatro y el
+Avanzado de X es otra fila con sus propias estrellas, su repaso y su jefe, que se desplaza como el resto (seis filas visibles).
+
+| Paso | Qué pide |
+|---|---|
+| Aprender | los niveles que el básico no pide: `máx. básico + 1 .. 10` (guitarra: Acordes 7-10, el resto 6-10; bajo: Ritmo 7-10, Acordes 6-10...). Básico + avanzado cubren 1..10 sin huecos y el último nivel pide dos estrellas, como siempre |
+| Practicar | el arcade en el nivel 8 (dos estrellas) |
+| Repasar | dos rondas de este módulo y los anteriores, con niveles avanzados |
+| Jefe | arcade 8, sobrio 9, arcade 10, con un nombre propio (EL RELOJ DESBOCADO, EL FORJADOR DE ACERO, LA GIRA MUNDIAL...) |
+
+- **Se abre con el jefe del módulo básico** (`requiresComplete`), no con su práctica: es la segunda vuelta, y hay que haber cerrado la primera. Rasgueo II espera además a Acordes II: sus cambios entre cualquier par de acordes abiertos los enseña Forja desde el nivel 7
+  (`tests/advanced.test.ts` lo comprueba para los tres instrumentos). Nada del Avanzado abre otra cosa: es el final del curso. El sondeo no lo abre, y en ajustes no hay desbloqueo a mano de Avanzados (solo `?curso=abierto`).
+- **«Siguiente paso» recorre primero todo el básico y luego el Avanzado** en el mismo orden (Ritmo II, Trastes II, Mástil II, Cuerdas II, Acordes II, Rasgueo II, Escalas II, Técnicas II, Oído II; en el bajo Escalas II va antes que Acordes II). Al terminar todo, la última línea de la pantalla del curso
+  dice «Curso completo: Canciones (C) y Turbo (T).» y esas teclas llevan allí; los resultados y los puentes dicen que Canciones y Turbo están en el salón.
+- **El repaso diario sube de nivel solo si el Avanzado está abierto.** Su techo por habilidad era el nivel más alto superado; con el módulo avanzado abierto cuenta también el más alto jugado (`reviewLevelCaps`), así un nivel avanzado jugado sin estrellas se puede repasar.
+  Los elementos de los niveles avanzados ya entraban en el dominio (los `itemId` no cambian). El repaso de un módulo avanzado mezcla todas las habilidades abiertas y su ronda propia parte de un nivel intermedio de su tramo.
+- **Cada nivel sigue añadiendo UNA dificultad y los generadores no cambian** (ni los `itemId`): el Avanzado solo reorganiza qué se pide de los niveles 6-10 que ya existían. Tarjeta propia por módulo avanzado (ver «Tarjetas de explicación»).
+- **Duración.** Siguiendo «Siguiente paso» con rondas perfectas y los tiempos de `ROUND_SECONDS`: 74 pasos y ~135 min el básico y 71 pasos y ~133 min el Avanzado (guitarra y los dos bajos); jugando de verdad, con repeticiones, varias veces eso.
+
+### Rock, metal y técnica de bajo en el curso
+
+- **Guitarra.** El Fa con cejilla (Forja y Hechicero 8) y los acordes de potencia (9) y la progresión a tempo (10) ya existían como niveles altos sueltos; ahora son el contenido de **Acordes II**: Practicar pide el nivel 8 (Fa) y el jefe usa el 8, el 9 (quintas) y el 10, y Aprender
+  cubre 7-10 (el 6, el primer cambio entre dos acordes, ya lo enseña el básico). Rasgueo con quintas y **palm mute** va solo como consejo de la tarjeta de Rasgueo II, porque el detector no oye el apagado.
+- **Bajo.** Los dos dedos alternos, el pulgar apoyado y el apagado con la mano del mástil no se pueden detectar: están en las tarjetas (Preparación, Ritmo, Cuerdas, Acordes, Escalas, Rasgueo...). Lo que sí se oye está en niveles que ya existían, ahora dentro del curso: la **octava, la quinta y las raíces**
+  (Acordes II: cambios entre todas las raíces, Fa, patrón raíz-quinta-octava-quinta, raíz en la cuerda La y línea a tempo sobre I-IV-V-I), la **línea sobre el bombo** (Rasgueo II: contratiempos, semicorcheas sueltas y una progresión; con auriculares), las **corcheas repetidas** (Ritmo II, cualquier nota en cada golpe: se pueden
+  tocar sobre la raíz; el rasgueo de bajo no repite un tono dos veces seguidas a propósito) y la **línea caminante por grados** (Escalas, básico y II: subir y bajar la escala de grado en grado; su tarjeta lo dice y Oído lo entrena con frases de grado en grado). Los textos de la ayuda del módulo (`bassBlurb`) y de la tarjeta son propios del bajo. **No se añadió un módulo «Groove» ni se cambió ningún generador** (ni los `itemId`): un módulo nuevo
+  pide una habilidad con su generador y sus juegos, y el rasgueo de bajo no repite un tono seguido a propósito (regla probada en `tests/strumming.test.ts`); si se quisiera un nivel de «raíz repetida con el bombo» habría que decidir qué nivel de Compás cede su patrón de raíz-quinta-octava.
+
 ## Juegos
 
 | Habilidad | Aprender | Practicar (arcade) | Tanda |

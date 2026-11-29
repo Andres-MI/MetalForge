@@ -66,6 +66,12 @@ export interface CourseModule {
   accent: PaletteKey;
   /** The module opens when the PRACTICE step of each of these is complete (empty = open from the start). */
   requires: string[];
+  /** 'advanced' = the second round (levels 6-10, src/course/advanced.ts); anything else is the basic course. */
+  tier?: 'basic' | 'advanced';
+  /** Advanced modules: the basic module it continues (same skill, same games). */
+  base?: string;
+  /** Advanced modules: ids (basic or advanced) whose BOSS must be passed before this one opens (used instead of `requires`). */
+  requiresComplete?: string[];
   /** Short line for the course screen. */
   blurb: string;
   steps: Step[];
@@ -74,7 +80,10 @@ export interface CourseModule {
 export interface Course {
   /** 'guitar' for the guitar, 'bass' for both basses. */
   family: 'guitar' | 'bass';
+  /** The basic course, in the recommended order. */
   modules: CourseModule[];
+  /** The advanced round, one module per basic module with a skill (src/course/advanced.ts), in the recommended order. */
+  advanced: CourseModule[];
 }
 
 /** One probe of the placement test: an exercise small enough for ~30 s. */

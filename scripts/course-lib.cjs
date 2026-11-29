@@ -15,6 +15,20 @@ async function waitAny(page, names, timeout = 30000) {
   await page.waitForTimeout(300);
   return scene(page);
 }
+/**
+ * The explanation cards (src/course/cards.ts) open the first time a module is entered: closes the ones on screen with Esc until the
+ * scene is another one. Returns how many cards it closed.
+ */
+async function dismissCards(page) {
+  let closed = 0;
+  for (let i = 0; i < 20; i++) {
+    if ((await scene(page)) !== 'card') return closed;
+    await page.keyboard.press('Escape');
+    closed++;
+    await page.waitForTimeout(350);
+  }
+  throw new Error('dismissCards: the card scene never ended');
+}
 async function waitHubReady(page) {
   await waitScene(page, 'hub');
   await page.waitForFunction(() => window.__metalforge.course && window.__metalforge.course.lit && window.__metalforge.selected, null, { timeout: 8000 });
@@ -136,4 +150,5 @@ function makeChecker() {
   };
 }
 
-module.exports = { ev, scene, sleep, waitScene, waitAny, waitHubReady, pressUntil, newPage, pickInstrument, pluck, advance, hooksOf, autoplay, launchBrowser, makeChecker, GAME_SCENES };
+module.exports = {
+  dismissCards, ev, scene, sleep, waitScene, waitAny, waitHubReady, pressUntil, newPage, pickInstrument, pluck, advance, hooksOf, autoplay, launchBrowser, makeChecker, GAME_SCENES };

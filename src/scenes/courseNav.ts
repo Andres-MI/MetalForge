@@ -6,12 +6,13 @@ import type Phaser from 'phaser';
 import type { Flow, PhaseOutcome } from '../course/flow';
 import { advance, bossFlow, reviewFlow, turboFlow, turboStartLevel } from '../course/flow';
 import { dueBySkill, planReview, type ReviewPlan } from '../course/review';
-import { highestCleared, unlockedSkills, type CourseState, type NextStep } from '../course/progress';
+import { allStatuses, highestCleared, reviewLevelCaps, unlockedSkills, type CourseState, type NextStep } from '../course/progress';
+import { pendingCards } from '../course/cards';
 import { load, recordFlow, recordLevel } from '../course/service';
 import type { BossStep, PlayStep, ReviewStep } from '../course/types';
 import { profileStore } from '../engine/kit';
+import { hooks } from '../engine/hooks';
 import { launchGame } from '../game/launch';
-import { GAMES } from '../game/registry';
 import type { ResultsData } from '../game/scene';
 import type { SkillId } from '../model/exercise';
 import type { Mastery } from '../progress';
@@ -37,21 +38,11 @@ export function beginFlow(scene: Phaser.Scene, flow: Flow, before?: Mastery): vo
   scene.scene.start('flow', { stage: 'intro' });
 }
 
-/** The highest level a review may draw from per skill: the highest one the player has played (at least 2), never a step beyond. */
-function levelCaps(blob: unknown, skills: SkillId[]): Partial<Record<SkillId, number>> {
-  const caps: Partial<Record<SkillId, number>> = {};
-  for (const skill of skills) {
-    const games = Object.values(GAMES).filter((g) => g.skill === skill);
-    caps[skill] = Math.max(2, Math.min(10, Math.max(...games.map((g) => highestCleared(blob, g.id)))));
-  }
-  return caps;
-}
-
 /** The plan of "Repaso de hoy" for the open skills of the player. */
 export async function dailyPlan(scene: Phaser.Scene, now = Date.now()): Promise<{ plan: ReviewPlan; mastery: Mastery }> {
   const l = await load(profileStore(scene));
   const skills = unlockedSkills(l.state);
-  return { plan: planReview({ now, instrument: l.instrument, mastery: l.mastery, skills, levelCap: levelCaps(l.blob, skills), maxRounds: 5, minRounds: 3, budgetSeconds: 600 }), mastery: l.mastery };
+  return { plan: planReview({ now, instrument: l.instrument, mastery: l.mastery, skills, levelCap: reviewLevelCaps(l.blob, l.state, skills), maxRounds: 5, minRounds: 3, budgetSeconds: 600 }), mastery: l.mastery };
 }
 
 /** Starts the daily review. Resolves to false when there is nothing to review (the caller says so). */
@@ -88,15 +79,26 @@ export async function dueSummary(scene: Phaser.Scene, now = Date.now()): Promise
   return { total: Object.values(bySkill).reduce((s, n) => s + (n ?? 0), 0), bySkill };
 }
 
-/** Opens a step of a module: tool, game level, module review or boss. Returns an error message to show, or null. */
-export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: string): Promise<string | null> {
+/**
+ * Opens a step of a module: tool, game level, module review or boss. Returns an error message to show, or null.
+ * The first time in a module its explanation card comes first (src/course/cards.ts; never with the development flag `?curso=abierto`,
+ * and `skipCards` is what the card scene passes when it hands over).
+ */
+export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: string, skipCards = false): Promise<string | null> {
   const store = profileStore(scene);
   const l = await load(store);
-  const ms = l.state.modules.find((m) => m.module.id === moduleId);
+  const ms = allStatuses(l.state).find((m) => m.module.id === moduleId);
   const st = ms?.module.steps.find((s) => s.id === stepId);
   const status = ms?.steps.find((s) => s.id === stepId);
   if (!ms || !st || !status) return null;
   if (!status.open) return 'Todavía no: antes hay que avanzar en el curso.';
+  if (!skipCards && !hooks.courseOpen) {
+    const ids = pendingCards(l.blob, ms.module);
+    if (ids.length) {
+      scene.scene.start('card', { ids, then: { kind: 'step', moduleId, stepId } });
+      return null;
+    }
+  }
   const now = Date.now();
   if (st.kind === 'tool') {
     scene.scene.start(st.scene, {});
@@ -110,22 +112,29 @@ export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: s
     return null;
   }
   const review = st as ReviewStep;
+  // A review mixes the module with the ones before it: for an advanced module that is every open skill (the advanced round comes after the basic course).
   const idx = l.state.modules.findIndex((m) => m.module.id === moduleId);
-  const skills = l.state.modules
-    .slice(0, idx + 1)
-    .filter((m) => m.unlocked && m.module.skill !== null)
-    .map((m) => m.module.skill!);
+  const skills = [
+    ...new Set(
+      (ms.module.tier === 'advanced' ? l.state.modules : l.state.modules.slice(0, idx + 1))
+        .filter((m) => m.unlocked && m.module.skill !== null)
+        .map((m) => m.module.skill!)
+        .concat(ms.module.skill!),
+    ),
+  ];
   const own = ms.module.steps.find((s): s is PlayStep => s.kind === 'learn')!;
+  // Basic: the last level Aprender covers; advanced: a level in the middle of its range (the last one, 10, is too much for a review with nothing weak).
+  const mustLevel = ms.module.tier === 'advanced' ? own.goals[Math.floor((own.goals.length - 1) / 2)].level : own.goals[own.goals.length - 1].level;
   const plan = planReview({
     now,
     instrument: l.instrument,
     mastery: l.mastery,
     skills,
-    levelCap: levelCaps(l.blob, skills),
+    levelCap: reviewLevelCaps(l.blob, l.state, skills),
     maxRounds: review.rounds,
     minRounds: review.rounds,
     budgetSeconds: 400,
-    must: { skill: ms.module.skill!, level: own.goals[own.goals.length - 1].level },
+    must: { skill: ms.module.skill!, level: mustLevel },
   });
   if (plan.rounds.length === 0) return 'No hay nada que repasar todavía.';
   beginFlow(scene, reviewFlow(plan, `${moduleId}:review`, `REPASO DE ${ms.module.title.toUpperCase()}`, ms.module.accent, now, moduleId), l.mastery);

@@ -3,6 +3,7 @@ import { CABINET_H, CABINET_SCREEN, CABINET_W } from '../art/sprites';
 import { cabinetKey, iconKey } from '../art/textures';
 import { drawText, placeText } from '../art/text';
 import { readTurbo, type TurboRecord } from '../course/blob';
+import { pendingCards } from '../course/cards';
 import { courseFor, moduleOfCabinet } from '../course/data';
 import { bestFor, unlockedSkills, type GameBest } from '../course/progress';
 import { dueBySkill } from '../course/review';
@@ -36,6 +37,8 @@ interface CabInfo {
   due: number;
   learn: GameBest | null;
   practice: GameBest | null;
+  /** Explanation cards due before entering this machine for the first time (src/course/cards.ts). */
+  cards?: string[];
 }
 
 /** The arcade hall: a dark room lit like an aquarium, one cabinet per game, lit by the course progress. */
@@ -130,7 +133,8 @@ export class HubScene extends Phaser.Scene {
         const learn = mod?.steps.find((s): s is PlayStep => s.kind === 'learn');
         const practice = mod?.steps.find((s): s is PlayStep => s.kind === 'practice');
         // Every cabinet with games has a course module now: it lights up with the module (?curso=abierto opens them all).
-        return { lit: !!ms?.unlocked, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game) };
+        const cards = mod && ms?.unlocked && !hooks.courseOpen ? pendingCards(l.blob, mod) : [];
+        return { lit: !!ms?.unlocked, due: mod?.skill ? (due[mod.skill] ?? 0) : 0, learn: bestOf(learn?.game), practice: bestOf(practice?.game), cards };
       });
       this.turboBest = Object.values(GAMES)
         .filter((g) => g.mode === 'practice')
@@ -307,8 +311,16 @@ export class HubScene extends Phaser.Scene {
       this.cameras.main.shake(120, 0.004);
       return;
     }
-    if (gameFor(game.id, 'learn') || gameFor(game.id, 'practice')) this.scene.start('modechoice', { id: game.id });
-    else if (game.scene) this.scene.start(game.scene);
-    else this.scene.start('soon', { id: game.id });
+    const cards = this.infos[this.index].cards ?? [];
+    let key = 'soon';
+    let data: object = { id: game.id };
+    if (gameFor(game.id, 'learn') || gameFor(game.id, 'practice')) key = 'modechoice';
+    else if (game.scene) {
+      key = game.scene;
+      data = {};
+    }
+    // First time at this machine: its explanation card comes first.
+    if (cards.length) this.scene.start('card', { ids: cards, then: { kind: 'scene', key, data } });
+    else this.scene.start(key, key === 'modechoice' ? { id: game.id } : data);
   }
 }

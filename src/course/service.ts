@@ -4,7 +4,7 @@ import type { InstrumentId } from '../model/instrument';
 import type { ProfileStore } from '../profile/store';
 import { readMastery } from '../game/progressBlob';
 import type { Mastery } from '../progress';
-import { migrateLegacy, markReviewDone, setManual, setPlacement, markTuner, writeLevel, writeStep, writeTurbo, readTurbo, type Placement, type TurboRecord } from './blob';
+import { migrateLegacy, markCards, markReviewDone, setManual, setPlacement, markTuner, writeLevel, writeStep, writeTurbo, readTurbo, type Placement, type TurboRecord } from './blob';
 import { courseFor } from './data';
 import { bossPassed, meanStars, turboRecord, type Flow } from './flow';
 import { deriveCourse, newlyCompleted, newlyUnlocked, type CourseState } from './progress';
@@ -63,6 +63,13 @@ export async function recordLevel(store: ProfileStore, gameId: string, level: nu
 
 export async function recordPlacement(store: ProfileStore, placement: Placement): Promise<Change> {
   return withChange(await update(store, (b) => setPlacement(b, placement)));
+}
+
+/** Marks explanation cards as seen. */
+export async function recordCards(store: ProfileStore, ids: string[]): Promise<void> {
+  const blob = await store.getProgress(instrumentOf(store));
+  if (ids.every((id) => ((blob as { course?: { cards?: string[] } } | undefined)?.course?.cards ?? []).includes(id))) return;
+  await update(store, (b) => markCards(b, ids));
 }
 
 export async function recordTuner(store: ProfileStore): Promise<void> {

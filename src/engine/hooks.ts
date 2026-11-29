@@ -405,10 +405,23 @@ export interface ConciertoHook {
   over: boolean;
 }
 
+/** Explanation card on screen (src/course/cards.ts), for automation. */
+export interface CardHook {
+  id: string;
+  page: number;
+  pages: number;
+  /** The cards queued in this visit and the position of the one on screen. */
+  ids: string[];
+  index: number;
+}
+
 /** Course screen and hub, for automation. */
 export interface CourseHook {
   /** Per module: id, open?, boss passed?, why it is open, and each step's id with done/open. */
   modules: { id: string; unlocked: boolean; complete: boolean; reason: string | null; steps: { id: string; done: boolean; open: boolean }[] }[];
+  /** The advanced round (key A on the course screen) and the page on screen. */
+  advanced?: { id: string; unlocked: boolean; complete: boolean; reason: string | null; steps: { id: string; done: boolean; open: boolean }[] }[];
+  tier?: 'basic' | 'advanced';
   unlocked: string[];
   /** "rhythm:learn" or null. */
   next: string | null;
@@ -630,6 +643,7 @@ export interface MetalforgeHooks {
   contrasena: ContrasenaHook | null;
   /** Course screen / hub, flow, placement and profile access (see the interfaces above). */
   course: CourseHook | null;
+  card: CardHook | null;
   flow: FlowHook | null;
   placement: PlacementHook | null;
   progress: ProgressHook | null;
@@ -675,6 +689,7 @@ export const hooks: MetalforgeHooks = {
   eco: null,
   contrasena: null,
   course: null,
+  card: null,
   flow: null,
   placement: null,
   progress: null,
