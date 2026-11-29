@@ -143,7 +143,7 @@ export class HubScene extends Phaser.Scene {
       HUB_GAMES.forEach((game, i) => this.addCabinet(game, i));
       // No big number (a whole session of new things used to show ~200): ready / done today / up to date.
       const daily = l.state.daily;
-      this.reviewText = daily.pending ? 'Repaso listo (R)' : daily.doneToday ? 'Repaso hecho hoy' : 'Repaso al día';
+      this.reviewText = daily.pending ? 'Repaso listo' : daily.doneToday ? 'Repaso hecho' : 'Repaso al día';
       placeText(this.reviewBadge, W - 8, 8, this.reviewText, { color: daily.pending ? 'lime' : 'dim', align: 'right' });
       hooks.course = {
         modules: l.state.modules.map((m) => ({ id: m.module.id, unlocked: m.unlocked, complete: m.complete, reason: m.reason, steps: m.steps.map((s) => ({ id: s.id, done: s.done, open: s.open })) })),

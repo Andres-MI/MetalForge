@@ -417,7 +417,7 @@ export interface CourseHook {
   due: string[];
   /** Daily review: today's is pending (something due and not done today). Course and hub. */
   dailyPending?: boolean;
-  /** Hub: the text of the review badge ("Repaso listo (R)", "Repaso hecho hoy", "Repaso al día"). */
+  /** Hub: the text of the review badge ("Repaso listo", "Repaso hecho", "Repaso al día"). */
   review?: string;
 }
 

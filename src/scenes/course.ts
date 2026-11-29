@@ -194,7 +194,7 @@ export class CourseScene extends Phaser.Scene {
     // A closed module names what opens it and does not fit in one line: the goal in parentheses goes up to the first line.
     const paren = text.indexOf(' (');
     if (!st.open && measureText(text) > W - 16 && paren > 0) {
-      head = `Para abrir ${ms.module.title}: ${text.slice(paren + 2, text.lastIndexOf(')'))}.`;
+      head = `Meta: ${text.slice(paren + 2, text.lastIndexOf(")"))}.`;
       text = `${text.slice(0, paren)}.`;
     }
     placeText(this.info[0], 8, 130, fit(head, W - 16), { color: ms.module.accent });
