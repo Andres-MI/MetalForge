@@ -265,8 +265,8 @@ const ADVANCED_CARDS: Card[] = [
           bass: 'Corcheas con semicorcheas, semicorcheas sincopadas, tresillos y una mezcla densa de todo: la misma escucha de antes, con más notas por pulso. Sirve para el rock: una raíz repetida en corcheas es ritmo puro.',
         }),
         sec('CÓMO SE JUEGA', {
-          guitar: 'Aprender sube del nivel 6 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.',
-          bass: 'Aprender sube del nivel 7 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta cada pulso en voz alta: 1 y a, 2 y a.',
+          guitar: 'Aprender sube del nivel 6 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta en voz alta 1-e-y-a en semicorcheas y 1-tri-ple en tresillos.',
+          bass: 'Aprender sube del nivel 7 al 10, Practicar pide el 8 y el jefe cierra con el 9 y el 10. Cuenta en voz alta 1-e-y-a en semicorcheas y 1-tri-ple en tresillos.',
         }),
       ]),
       page([

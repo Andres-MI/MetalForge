@@ -125,7 +125,7 @@ export class CourseScene extends Phaser.Scene {
   private header(): void {
     const list = this.list();
     placeText(this.countText, W - 8, 8, `${list.filter((m) => m.complete).length}/${list.length} módulos`, { color: 'foam', align: 'right' });
-    placeText(this.tierText, 8, 17, this.tier === 'basic' ? 'Básico' : 'AVANZADO 6-10', { color: this.tier === 'basic' ? 'cyan' : 'gold' });
+    placeText(this.tierText, 8, 17, this.tier === 'basic' ? 'Básico' : 'Avanzado', { color: this.tier === 'basic' ? 'cyan' : 'gold' });
   }
 
   private setTier(tier: 'basic' | 'advanced'): void {
