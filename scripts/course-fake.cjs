@@ -25,6 +25,8 @@ async function openGameFromHub(page, cabinet, mode, level) {
   await L.waitHubReady(page);
   await L.pressUntil(page, 'ArrowRight', cabinet);
   await page.keyboard.press('Enter');
+  await L.waitAny(page, ['card', 'modechoice']);
+  await L.dismissCards(page); // first visit to a module: its explanation card comes first
   await L.waitScene(page, 'modechoice');
   await L.pressUntil(page, 'ArrowRight', mode);
   await page.keyboard.press('Enter');
@@ -468,6 +470,9 @@ async function scenarioNewModules(browser) {
   await shot(page, '29-curso-final');
   check((await L.pressUntil(page, 'ArrowDown', 'fretboard:practice')) && (await L.pressUntil(page, 'ArrowLeft', 'fretboard:learn')), 'newmods: cannot go back to Mástil');
   await page.keyboard.press('Enter');
+  await L.waitAny(page, ['card', 'cartografo']); // first time in Mástil: its card comes first
+  check(await ev(page, () => window.__metalforge.card && window.__metalforge.card.id === 'fretboard'), 'newmods: Enter on an unplayed module did not show its card');
+  await L.dismissCards(page);
   await L.waitScene(page, 'cartografo', 15000);
   out.errors = errors;
   check(errors.length === 0, `newmods: console errors ${errors}`);
@@ -525,7 +530,79 @@ async function scenarioTurboNew(browser) {
   await ctx.close();
 }
 
-const SCENARIOS = { fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement, newmods: scenarioNewModules, turbonew: scenarioTurboNew };
+/** Tarjetas de explicación: la primera visita a un módulo las abre, se guardan como vistas y la tecla I las repite desde el curso. */
+async function scenarioCards(browser) {
+  const { ctx, page, errors } = await freshHub(browser);
+  await skipPlacement(page);
+  const cardHook = () => hooks(page, 'card');
+  const pages = async (prefix) => {
+    for (;;) {
+      const h = await cardHook();
+      await shot(page, `${prefix}-${h.page + 1}`);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(250);
+      if ((await L.scene(page)) !== 'card' || (await cardHook()).id !== h.id) return h;
+    }
+  };
+  // First visit to Ritmo: the Preparación card (the course is new) and then its own.
+  await L.pressUntil(page, 'ArrowRight', 'pulse');
+  await page.keyboard.press('Enter');
+  await L.waitScene(page, 'card');
+  const first = await cardHook();
+  check(first.ids.join() === 'prep,rhythm', `cards: queue ${first.ids}`);
+  check(first.id === 'prep' && first.pages === 5, `cards: first card ${first.id} with ${first.pages} pages`);
+  // Back and forth through the pages.
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  check((await cardHook()).page === 1, 'cards: → did not turn the page');
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(200);
+  check((await cardHook()).page === 0, 'cards: ← did not go back');
+  const prepLast = await pages('tarjeta-prep');
+  check(prepLast.id === 'prep', `cards: ${prepLast.id}`);
+  const second = await cardHook();
+  check(second && second.id === 'rhythm' && second.index === 1, `cards: after prep came ${second && second.id}`);
+  await pages('tarjeta-ritmo');
+  await L.waitScene(page, 'modechoice');
+  let seen = (await blob(page)).course.cards;
+  check(JSON.stringify(seen) === JSON.stringify(['prep', 'rhythm']), `cards: seen ${JSON.stringify(seen)}`);
+  // Second visit: no card.
+  await page.keyboard.press('Escape');
+  await L.waitHubReady(page);
+  await L.pressUntil(page, 'ArrowRight', 'pulse');
+  await page.keyboard.press('Enter');
+  await L.waitScene(page, 'modechoice');
+  await page.keyboard.press('Escape');
+  await L.waitHubReady(page);
+  // The tuner has its own card (Preparación), already seen.
+  await L.pressUntil(page, 'ArrowLeft', 'tuner');
+  await page.keyboard.press('Enter');
+  await L.waitScene(page, 'tuner');
+  await page.keyboard.press('Escape');
+  await L.waitHubReady(page);
+  // On demand: I on the course screen, any row (even a locked module).
+  await openCourse(page);
+  await L.pressUntil(page, 'ArrowDown', 'frets:learn');
+  await page.keyboard.press('i');
+  await L.waitScene(page, 'card');
+  const frets = await cardHook();
+  check(frets.id === 'frets' && frets.ids.join() === 'frets', `cards: I opened ${frets.id}`);
+  await shot(page, 'tarjeta-trastes-1');
+  await page.keyboard.press('Escape');
+  await L.waitScene(page, 'course');
+  await L.pressUntil(page, 'ArrowUp', 'prep:tuner');
+  await page.keyboard.press('i');
+  await L.waitScene(page, 'card');
+  check((await cardHook()).id === 'prep', 'cards: I on Preparación did not open the Preparación card');
+  await page.keyboard.press('Escape');
+  await L.waitScene(page, 'course');
+  out.cards = { seen: (await blob(page)).course.cards };
+  await shot(page, 'tarjeta-curso');
+  check(errors.length === 0, `cards: console errors ${errors}`);
+  await ctx.close();
+}
+
+const SCENARIOS = { cards: scenarioCards, fresh: scenarioFresh, course: scenarioCourse, review: scenarioReview, boss: scenarioBoss, turbo: scenarioTurbo, settings: scenarioSettings, placement: scenarioPlacement, newmods: scenarioNewModules, turbonew: scenarioTurboNew };
 
 (async () => {
   const browser = await L.launchBrowser();

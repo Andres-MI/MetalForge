@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { measureText } from '../art/font';
 import { drawText, placeText } from '../art/text';
+import { cardIdOf } from '../course/cards';
 import { courseFor } from '../course/data';
 import { load } from '../course/service';
 import type { CourseState, ModuleStatus, StepStatus } from '../course/progress';
 import type { BossStep, PlayStep } from '../course/types';
-import { addBackground, enterScene, H, profileStore, W } from '../engine/kit';
+import { addBackground, enterScene, profileStore, W } from '../engine/kit';
 import { hooks } from '../engine/hooks';
 import { scrollTop, windowLabel } from '../engine/listWindow';
 import { GAMES } from '../game/registry';
@@ -68,7 +69,8 @@ export class CourseScene extends Phaser.Scene {
     this.more = drawText(this, W - 8, 17, '', { color: 'dim', align: 'right' });
     this.frame = this.add.graphics();
     for (let i = 0; i < 3; i++) this.info.push(drawText(this, 8, 130 + i * 12, '', { color: 'foam' }));
-    drawText(this, W / 2, H - 9, '↑↓←→ elegir  Enter jugar  N siguiente  Esc salón', { color: 'dim', align: 'center' });
+    drawText(this, W / 2, 165, '↑↓←→ elegir  Enter jugar  N siguiente paso', { color: 'dim', align: 'center' });
+    drawText(this, W / 2, 173, 'I tarjeta  R repaso  Esc salón', { color: 'dim', align: 'center' });
 
     const kb = this.input.keyboard!;
     kb.on('keydown-UP', () => this.move(-1, 0));
@@ -79,6 +81,7 @@ export class CourseScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.activate());
     kb.on('keydown-N', () => this.goNext());
     kb.on('keydown-R', () => void this.review());
+    kb.on('keydown-I', () => this.showCard());
     kb.on('keydown-ESC', () => this.scene.start('hub'));
     // Start on the recommended step.
     const next = this.state.next;
@@ -231,6 +234,13 @@ export class CourseScene extends Phaser.Scene {
         placeText(this.info[1], 8, 142, fit(err, W - 16), { color: 'magenta' });
       }
     });
+  }
+
+  /** The explanation card of the selected module (also the Preparación card on its row). */
+  private showCard(): void {
+    if (this.busy) return;
+    this.busy = true;
+    this.scene.start('card', { ids: [cardIdOf(this.state.modules[this.row].module)], then: { kind: 'scene', key: 'course' } });
   }
 
   private async review(): Promise<void> {

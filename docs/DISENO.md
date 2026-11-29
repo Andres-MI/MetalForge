@@ -58,6 +58,17 @@ Por qué así:
 - **El mensaje de bloqueo dice qué abre.** «Bloqueado: supera Acordes · Practicar (Hechicero nivel 3, 2 estrellas).»; Repasar y el jefe cerrados dicen qué falta (`src/course/lock.ts`).
 - **Acentos.** Cada máquina tiene su color (cian, lima, azul, ámbar, violeta, cielo, coral, dorado, menta; magenta es del afinador). Cuatro colores nuevos en la paleta para no repetir; solo Turbo repite el ámbar de Forja.
 
+### Tarjetas de explicación
+
+La primera vez que se entra en un módulo (desde el curso o desde su máquina del salón) sale una tarjeta corta antes de empezar, y la tecla **I** de la pantalla del curso la muestra cuando se quiera
+(también la de Preparación, en su fila). Cada una dice **qué se aprende**, **cómo se juega** (Aprender sin reloj ni castigo, Practicar como arcade) y **un consejo físico que el detector no puede comprobar**
+(postura, cómo coger la púa, dedos alternos y pulgar apoyado en el bajo, apagar cuerdas, relajar la mano, cejilla, palm mute). Textos propios, en español, con versión de guitarra y de bajo donde cambian
+(los dos bajos comparten texto). Dos páginas por módulo; la de **Preparación** abre el curso con cinco: cómo sujetar el instrumento, cómo leer el diagrama de acorde (con una caja de Mi menor o, en el bajo, la
+forma raíz-quinta-octava) y la tablatura (una línea como la de Canciones), qué es un compás y sus pulsos (negra, corchea, silencio, dibujados) y cómo va el curso. Caben en 320x180 con la fuente 5x7: 48 caracteres por
+línea (28 con dibujo) y 12 líneas por página, y `tests/cards.test.ts` lo exige para las dos familias.
+- **Cuándo sale.** Con un perfil nuevo, la de Preparación y luego la del módulo; después, solo la del módulo la primera vez. Un perfil que ya jugó esa habilidad no la recibe (se puede ver con I). Esc salta la tarjeta; ← y → pasan
+  páginas. Mostrar una tarjeta la marca como vista: `course.cards` en el blob del curso (opcional: un perfil viejo no la trae). Con `?curso=abierto` no salen solas, para no romper los scripts.
+
 ## Juegos
 
 | Habilidad | Aprender | Practicar (arcade) | Tanda |

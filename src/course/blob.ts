@@ -3,7 +3,7 @@
  * src/game/progressBlob.ts). All of it is optional: an old blob without these keys reads as "nothing yet".
  *
  *   levels:  { "salto:3": { stars: 2, plays: 4, at: 1712345678901 } }   best stars per game+level
- *   course:  { placement?, manual: string[], steps: { "rhythm:boss": { stars, at } }, tuner?: true, review?: {...} }
+ *   course:  { placement?, manual: string[], steps: { "rhythm:boss": { stars, at } }, tuner?: true, cards?: string[], review?: {...} }
  *   turbo:   { "salto": [ { score, rounds, startLevel, level, at } ] }  top records per arcade
  *
  * Every writer is pure: it takes the blob and returns a new one with the other keys untouched.
@@ -42,6 +42,8 @@ export interface CourseBlob {
   /** Module step records ("rhythm:review", "rhythm:boss"). */
   steps: Record<string, StepRecord>;
   tuner: boolean;
+  /** Ids of the explanation cards already seen (src/course/cards.ts). Older profiles have none: it reads as []. */
+  cards?: string[];
   /** Daily review: when it was last finished and how many times. */
   review?: { lastAt: number; count: number };
 }
@@ -117,6 +119,10 @@ export function readCourse(blob: unknown): CourseBlob {
     }
   }
   out.tuner = raw.tuner === true;
+  if (Array.isArray(raw.cards)) {
+    const cards = [...new Set(raw.cards.filter((x): x is string => typeof x === 'string'))];
+    if (cards.length) out.cards = cards;
+  }
   if (raw.migrated === true) out.migrated = true;
   if (isObj(raw.placement)) {
     const p = raw.placement;
@@ -143,6 +149,9 @@ export const setPlacement = (blob: unknown, placement: Placement): Record<string
     for (const [k, v] of Object.entries(placement.skills)) skills[k] = Math.max(skills[k] ?? 0, v);
     return { ...c, placement: { at: placement.at, skipped: old.skipped && placement.skipped, skills } };
   });
+/** Marks explanation cards as seen. */
+export const markCards = (blob: unknown, ids: string[]): Record<string, unknown> =>
+  writeCourse(blob, (c) => ({ ...c, cards: [...new Set([...(c.cards ?? []), ...ids])] }));
 export const markTuner = (blob: unknown): Record<string, unknown> => writeCourse(blob, (c) => ({ ...c, tuner: true }));
 export const setManual = (blob: unknown, moduleId: string, on: boolean): Record<string, unknown> =>
   writeCourse(blob, (c) => ({ ...c, manual: on ? [...new Set([...c.manual, moduleId])] : c.manual.filter((m) => m !== moduleId) }));

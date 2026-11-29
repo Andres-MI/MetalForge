@@ -69,7 +69,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   `fresh` (selector → sondeo → salón con solo los primeros módulos → Salto bien jugado → resultados con el desbloqueo → Trastes encendido),
   `course`, `review` (repaso diario completo), `boss` (jefe de Ritmo), `turbo` (hasta perder, récord guardado), `settings` (desbloqueo
   manual y borrado), `placement` (sondeo bien jugado), `newmods` (Ninja nivel 3 abre Mástil y Cuerdas a la vez, las máquinas nuevas siguen
-  apagadas, la pantalla del curso llega hasta Oído) y `turbonew` (los cuatro arcades nuevos —Concierto, Cohete, Contraseña y Código— en Turbo:
+  apagadas, la pantalla del curso llega hasta Oído) y `cards` (tarjetas de explicación: Ritmo en un perfil nuevo enseña la de Preparación y la suya, se guardan como vistas y I las repite desde el curso) y `turbonew` (los cuatro arcades nuevos —Concierto, Cohete, Contraseña y Código— en Turbo:
   la lista se desplaza hasta ellos y una ronda en silencio acaba la tanda); sale con código 1 si algo falla; capturas `test-results/curso-*`.
   Usa `scripts/course-lib.cjs` (`autoplay` juega Pulso, Salto, Luciérnagas y Ninja con la entrada falsa; los jefes y repasos de los módulos
   nuevos se juegan con los scripts de cada pareja)
@@ -103,7 +103,7 @@ de construcción y sus prompts en `docs/FASES.md`.
 - `src/engine/` — Phaser 3 (320x180, zoom entero, sin suavizado): `game.ts`, fondo de acuario `aquarium.ts`
   (apagable; `energy` 0..1 lo anima; solo mueve el fondo, nunca el primer plano), `kit.ts` (ayudas de escena),
   `keyboardFix.ts` (Phaser 3.90 repartía varias veces las teclas pulsadas en un mismo fotograma; se instala en `createGame`) y
-  `hooks.ts` (`window.__metalforge`: `heard`, `scene`, `instrument`, `selected`, `backgroundEffects`, `useFakeInput`, `fake`,
+  `hooks.ts` (`window.__metalforge`: `card`, `heard`, `scene`, `instrument`, `selected`, `backgroundEffects`, `useFakeInput`, `fake`,
   `judged`, `results` (con `arcade` en los arcades), `salto`, `fireflies`, `ninja`, `telar`, `portero`, `climb`, `tower`,
   `calibration`, `audio`, `forge`, `wizard`, `cartografo`, `codigo`, `compas`, `concierto`, `diana`, `cohete`, `eco`, `contrasena`, para automatizar).
 - `src/scenes/` — escenas Phaser: `boot`, `picker` (primer arranque), `hub` (salón recreativo; las máquinas salen
@@ -111,7 +111,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   la paleta y a `ACCENTS` de `textures.ts`; Turbo repite el ámbar de Forja—; con más de ~13 habría que desplazar con cámara o poner dos filas), `soon` («Próximamente»), `tuner`, `modechoice` (Aprender/Practicar), `levelselect`,
   `results` (común; guarda las estrellas del nivel, muestra lo que desbloquea y ofrece «Siguiente paso») y `calibration` (tecla C en el salón).
   Curso: `course` (tecla U: módulos y pasos; seis filas visibles y desplazamiento con rótulo «↑ 5-10/10»), `flow` (tarjeta, puente entre rondas y resultado combinado de un jefe, un repaso o Turbo),
-  `placement` (sondeo de nivel: pantalla neutra sobre `GameSession`), `turbo` (elegir arcade y récords; con nueve arcades enseña seis a la vez y desplaza: `engine/listWindow.ts`, puro y probado, `scrollTop` y `windowLabel`) y `settings` (tecla S: desbloqueo
+  `placement` (sondeo de nivel: pantalla neutra sobre `GameSession`), `turbo` (elegir arcade y récords; con nueve arcades enseña seis a la vez y desplaza: `engine/listWindow.ts`, puro y probado, `scrollTop` y `windowLabel`) y `card` (tarjetas de explicación: primera visita a un módulo, tecla I en el curso), `settings` (tecla S: desbloqueo
   manual, repetir sondeo, borrar progreso con confirmación); `courseNav.ts` arranca pasos/repasos/jefes/Turbo y pasa cada resultado al
   flujo en marcha (`registry.get('flow')`). Juegos, por pareja aprender/arcade: `pulso`/`salto` (ritmo),
   `fireflies`/`ninja` (trastes; `fretsDraw.ts` dibuja el mástil de ambos), `telar`/`portero` (cuerdas; `stringsView.ts`
@@ -165,7 +165,7 @@ de construcción y sus prompts en `docs/FASES.md`.
   siguiente paso, derivados del blob; `starsAt`, `bestFor`), `review.ts` (repaso: `planReview` elige con `pickForReview` los elementos más flojos
   y busca el nivel y la semilla cuyo ejercicio contiene más de ellos), `placement.ts` (qué prueba toca y qué desbloquea el resultado),
   `flow.ts` (jefe, repaso y Turbo como una cadena de juegos existentes: estado puro), `describe.ts` (texto neutro de un objetivo) y
-  `service.ts` (lee y escribe el blob a través del `ProfileStore`).
+  `service.ts` (lee y escribe el blob a través del `ProfileStore`), `cards.ts` (tarjetas de explicación: texto por familia de instrumento, qué tarjeta toca con `pendingCards` y cuáles se han visto en `course.cards`; la escena `card` y `cardArt.ts` las dibujan).
   Auditoría pedagógica (`tests/course-audit.test.ts`): `data.ts` `learn(...)` pide 2 estrellas en el ÚLTIMO nivel de Aprender (los demás 1); Acordes de guitarra tiene jefe `[4, 5, 6]` (Aprender llega a Forja 6, el
   primer cambio; Rasgueo pide cambios); `progress.ts` abre el jefe con Aprender completo (`ModuleStatus.learnDone`) y la práctica, `LevelRecord.fails` (blob; `PASS_STARS` = 2) cuenta las partidas seguidas sin pasar y con
   `PRACTICE_FAILS` (3) `NextStep.remedy` recomienda Repasar o Aprender (`remedyFor`); `CourseContext.now` activa `CourseState.daily` (`review.ts` `dailyStatus`: `due` sin lo visto hace menos de un día, `doneToday`

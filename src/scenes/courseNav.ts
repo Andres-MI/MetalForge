@@ -7,9 +7,11 @@ import type { Flow, PhaseOutcome } from '../course/flow';
 import { advance, bossFlow, reviewFlow, turboFlow, turboStartLevel } from '../course/flow';
 import { dueBySkill, planReview, type ReviewPlan } from '../course/review';
 import { highestCleared, unlockedSkills, type CourseState, type NextStep } from '../course/progress';
+import { pendingCards } from '../course/cards';
 import { load, recordFlow, recordLevel } from '../course/service';
 import type { BossStep, PlayStep, ReviewStep } from '../course/types';
 import { profileStore } from '../engine/kit';
+import { hooks } from '../engine/hooks';
 import { launchGame } from '../game/launch';
 import { GAMES } from '../game/registry';
 import type { ResultsData } from '../game/scene';
@@ -88,8 +90,12 @@ export async function dueSummary(scene: Phaser.Scene, now = Date.now()): Promise
   return { total: Object.values(bySkill).reduce((s, n) => s + (n ?? 0), 0), bySkill };
 }
 
-/** Opens a step of a module: tool, game level, module review or boss. Returns an error message to show, or null. */
-export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: string): Promise<string | null> {
+/**
+ * Opens a step of a module: tool, game level, module review or boss. Returns an error message to show, or null.
+ * The first time in a module its explanation card comes first (src/course/cards.ts; never with the development flag `?curso=abierto`,
+ * and `skipCards` is what the card scene passes when it hands over).
+ */
+export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: string, skipCards = false): Promise<string | null> {
   const store = profileStore(scene);
   const l = await load(store);
   const ms = l.state.modules.find((m) => m.module.id === moduleId);
@@ -97,6 +103,13 @@ export async function startStep(scene: Phaser.Scene, moduleId: string, stepId: s
   const status = ms?.steps.find((s) => s.id === stepId);
   if (!ms || !st || !status) return null;
   if (!status.open) return 'Todavía no: antes hay que avanzar en el curso.';
+  if (!skipCards && !hooks.courseOpen) {
+    const ids = pendingCards(l.blob, ms.module);
+    if (ids.length) {
+      scene.scene.start('card', { ids, then: { kind: 'step', moduleId, stepId } });
+      return null;
+    }
+  }
   const now = Date.now();
   if (st.kind === 'tool') {
     scene.scene.start(st.scene, {});

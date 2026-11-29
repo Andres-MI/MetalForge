@@ -152,6 +152,7 @@ export const GUITAR_COURSE: Course = {
     build(TECHNIQUES(['scales'])),
     build(EAR(['scales'])),
   ],
+  advanced: [],
 };
 
 export const BASS_COURSE: Course = {
@@ -168,6 +169,7 @@ export const BASS_COURSE: Course = {
     build(TECHNIQUES(['scales'])),
     build(EAR(['scales'])),
   ],
+  advanced: [],
 };
 
 export function courseFor(instrument: InstrumentId): Course {
