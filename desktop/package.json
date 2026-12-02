@@ -1,0 +1,34 @@
+{
+  "name": "metalforge-desktop",
+  "productName": "MetalForge",
+  "version": "0.1.0",
+  "description": "MetalForge: aprende guitarra y bajo con tu instrumento",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "web": "node copy-web.cjs",
+    "start": "npm run web && electron .",
+    "dist:mac": "npm run web && electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "dev.metalforge.app",
+    "productName": "MetalForge",
+    "files": ["main.cjs", "web/**/*"],
+    "directories": { "output": "release" },
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [{ "target": "dmg" }, { "target": "zip" }],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MetalForge escucha tu guitarra o tu bajo por el micrófono o la interfaz de audio para puntuar lo que tocas."
+      }
+    },
+    "dmg": { "title": "MetalForge" }
+  }
+}

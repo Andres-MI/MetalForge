@@ -3,3 +3,5 @@ dist
 tests/fixtures/*.wav
 test-results
 .claude/worktrees/
+desktop/web
+desktop/release

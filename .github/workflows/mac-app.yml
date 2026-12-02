@@ -1,0 +1,53 @@
+# Compila MetalForge para Mac (Apple Silicon e Intel) y lo publica como Release del repositorio.
+# Se lanza al subir una etiqueta v* (p. ej. v0.1.0) o a mano desde la pestaña Actions.
+name: App de Mac
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compilar el juego
+        run: |
+          npm ci
+          npm run build
+
+      - name: Empaquetar la app (dmg y zip, arm64 y x64, firma ad hoc)
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-audit --no-fund
+          npm run web
+          npx electron-builder --mac --arm64 --x64 --publish never
+          ls -la release
+
+      - name: Publicar el Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('mac-{0}', github.run_number) }}
+          name: MetalForge ${{ github.ref_type == 'tag' && github.ref_name || format('(prueba {0})', github.run_number) }}
+          body: |
+            App de MetalForge para Mac. Descarga el .dmg que corresponda a tu Mac:
+            - **arm64**: Mac con chip Apple (M1, M2, M3, M4…)
+            - **x64** (sin «arm64» en el nombre): Mac con Intel
+
+            La app no está firmada por Apple: la primera vez macOS la bloqueará. Ábrela desde
+            Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente», o en Terminal:
+            `xattr -dr com.apple.quarantine /Applications/MetalForge.app`
+          files: |
+            desktop/release/*.dmg
+            desktop/release/*.zip

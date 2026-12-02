@@ -76,6 +76,9 @@ de construcción y sus prompts en `docs/FASES.md`.
 - Los demás scripts de navegador añaden `?curso=abierto` a la URL: abre todos los módulos y no ofrece el sondeo (si no, el salón nuevo
   tiene las máquinas apagadas)
 - `npm run build` — comprobación de tipos y compilación
+- App de escritorio (`desktop/`, Electron 45.5.0): `npm run build` y luego `cd desktop && npm install && npm start` la abre; `main.cjs` sirve `desktop/web` (copia de `dist`)
+  en `http://127.0.0.1:47615` (puerto FIJO: el origen debe ser siempre el mismo para que IndexedDB conserve el perfil; una sola instancia) y solo concede el micrófono.
+  La app de Mac la compila `.github/workflows/mac-app.yml` al subir una etiqueta `v*` (dmg y zip, arm64 y x64, firma ad hoc, sin notarizar) y la publica como Release.
 
 ## Arquitectura
 
